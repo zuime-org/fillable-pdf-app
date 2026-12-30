@@ -164,21 +164,37 @@ jobs:
           MARKETING_VERSION="${TAG#ios-v}"
           [ "$MARKETING_VERSION" != "$TAG" ] || MARKETING_VERSION="1.0.0"
           echo "MARKETING_VERSION=$MARKETING_VERSION CURRENT_PROJECT_VERSION=$RUN_NUMBER"
-          xcodebuild $XCODE_PROJ \
-            -scheme App \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination "generic/platform=iOS" \
-            -archivePath "build/${APP_SLUG}-${GITHUB_REF_NAME}.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
-            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            CODE_SIGN_STYLE=Automatic \
-            MARKETING_VERSION="$MARKETING_VERSION" \
-            CURRENT_PROJECT_VERSION="$RUN_NUMBER" \
-            archive
+          ARCHIVE="build/${APP_SLUG}-${GITHUB_REF_NAME}.xcarchive"
+          # Cloud automatic signing can intermittently fail on a fresh
+          # GitHub runner with "Your account already has an Apple
+          # Development signing certificate for this machine, but its
+          # private key is not installed" (ASC-side certificate race).
+          # Retrying on another attempt/runner usually resolves it.
+          for attempt in 1 2 3; do
+            echo "::notice::Archive signed attempt $attempt/3"
+            rm -rf "$ARCHIVE"
+            if xcodebuild $XCODE_PROJ \
+                 -scheme App \
+                 -configuration Release \
+                 -sdk iphoneos \
+                 -destination "generic/platform=iOS" \
+                 -archivePath "$ARCHIVE" \
+                 -allowProvisioningUpdates \
+                 -authenticationKeyPath "$ASC_KEY_PATH" \
+                 -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
+                 -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID" \
+                 DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+                 CODE_SIGN_STYLE=Automatic \
+                 MARKETING_VERSION="$MARKETING_VERSION" \
+                 CURRENT_PROJECT_VERSION="$RUN_NUMBER" \
+                 archive; then
+              echo "::notice::Archive signed succeeded"
+              exit 0
+            fi
+            [ "$attempt" -lt 3 ] && sleep 20
+          done
+          echo "::error::Archive signed failed after 3 attempts"
+          exit 1
 
       # Export locally first (no `destination=upload`): on GitHub's
       # macOS runners, -exportArchive with upload often hits
