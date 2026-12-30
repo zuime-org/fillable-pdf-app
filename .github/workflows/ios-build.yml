@@ -141,10 +141,23 @@ jobs:
             grep -i photolibrary ios/App/CapApp-SPM/Package.swift
           fi
 
+      # Capacitor 7+ dropped CocoaPods/xcworkspace and uses App.xcodeproj
+      # + Swift Package Manager (ios/App/CapApp-SPM/Package.swift).
+      # Detect whichever layout was generated so this works on both.
+      - name: Detect Xcode project
+        run: |
+          if [ -d ios/App/App.xcworkspace ]; then
+            echo "XCODE_PROJ=-workspace ios/App/App.xcworkspace" >> "$GITHUB_ENV"
+          elif [ -d ios/App/App.xcodeproj ]; then
+            echo "XCODE_PROJ=-project ios/App/App.xcodeproj" >> "$GITHUB_ENV"
+          else
+            echo "::error::Neither ios/App/App.xcworkspace nor ios/App/App.xcodeproj found under ios/App"
+            exit 1
+          fi
+
       - name: Build unsigned .app
         run: |
-          xcodebuild \
-            -workspace ios/App/App.xcworkspace \
+          xcodebuild $XCODE_PROJ \
             -scheme App \
             -configuration Debug \
             -sdk iphoneos \

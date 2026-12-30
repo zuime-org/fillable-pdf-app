@@ -84,6 +84,19 @@ jobs:
       - name: Sync web assets
         run: npx cap sync ios
 
+      # Capacitor 7+ dropped CocoaPods/xcworkspace and uses App.xcodeproj
+      # + Swift Package Manager (ios/App/CapApp-SPM/Package.swift).
+      - name: Detect Xcode project
+        run: |
+          if [ -d ios/App/App.xcworkspace ]; then
+            echo "XCODE_PROJ=-workspace ios/App/App.xcworkspace" >> "$GITHUB_ENV"
+          elif [ -d ios/App/App.xcodeproj ]; then
+            echo "XCODE_PROJ=-project ios/App/App.xcodeproj" >> "$GITHUB_ENV"
+          else
+            echo "::error::Neither ios/App/App.xcworkspace nor ios/App/App.xcodeproj found under ios/App"
+            exit 1
+          fi
+
       - name: Verify native ASR plugin registered (iOS, if used)
         run: |
           if [ -d node_modules/@capacitor-community/speech-recognition ]; then
@@ -151,8 +164,7 @@ jobs:
           MARKETING_VERSION="${TAG#ios-v}"
           [ "$MARKETING_VERSION" != "$TAG" ] || MARKETING_VERSION="1.0.0"
           echo "MARKETING_VERSION=$MARKETING_VERSION CURRENT_PROJECT_VERSION=$RUN_NUMBER"
-          xcodebuild \
-            -workspace ios/App/App.xcworkspace \
+          xcodebuild $XCODE_PROJ \
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
@@ -213,8 +225,7 @@ jobs:
       - name: Archive unsigned (fallback, no ASC secrets)
         if: env.APP_STORE_CONNECT_API_KEY == ''
         run: |
-          xcodebuild \
-            -workspace ios/App/App.xcworkspace \
+          xcodebuild $XCODE_PROJ \
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
