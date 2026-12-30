@@ -119,7 +119,7 @@ jobs:
 
           # Per-build diagnostic signatures (LAUNCHES / HANGS / DISK_WRITES).
           print("=== builds & diagnosticSignatures ===")
-          builds = api(f"/v1/apps/{app_id}/builds?sort=-uploadedDate&limit=25")
+          builds = api(f"/v1/apps/{app_id}/builds?limit=50")
           blist = builds.get("data", [])
           (out / "builds.json").write_text(json.dumps(builds, indent=2), encoding="utf-8")
           print("builds:", [(b["id"], b["attributes"].get("version"), b["attributes"].get("uploadedDate")) for b in blist])
