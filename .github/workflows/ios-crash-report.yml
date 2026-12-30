@@ -95,7 +95,6 @@ jobs:
           (out / "submissions.json").write_text(json.dumps(subs, indent=2), encoding="utf-8")
           if not items:
               print("::notice::No beta feedback crash submissions yet (testers must send crash via TestFlight feedback).")
-              sys.exit(0)
 
           for i, sub in enumerate(items[:10]):
               sid = sub["id"]
