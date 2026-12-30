@@ -649,7 +649,41 @@ function initSignaturePad() {
   });
 }
 
-/* ---------- export with pdf-lib ---------- */
+/* ---------- export with pdf-lib ----------
+   Fields are stored as fractions of the pdf.js RENDER viewport (which accounts
+   for /Rotate and CropBox). pdf-lib draws in the unrotated PDF user space, so
+   we invert the viewport.transform to map each field from screen coords into
+   PDF user coords, and rotate the drawn glyph/image by the page rotation.
+   This keeps exported text exactly where the user placed it on screen. */
+function viewportMapper(transform) {
+  var a = transform[0], b = transform[1], c = transform[2],
+      d = transform[3], e = transform[4], f = transform[5];
+  var det = a * d - b * c;
+  return {
+    map: function (vx, vy) {
+      var dx = vx - e, dy = vy - f;
+      return [(d * dx - c * dy) / det, (-b * dx + a * dy) / det];
+    },
+    angleDeg: Math.atan2(-b / det, d / det) * 180 / Math.PI
+  };
+}
+function loadViewports(bytes) {
+  return pdfjsLib.getDocument({ data: bytes.slice() }).promise.then(function (jsDoc) {
+    var viewports = [];
+    var chain = Promise.resolve();
+    for (var p = 1; p <= jsDoc.numPages; p++) {
+      (function (n) {
+        chain = chain.then(function () {
+          return jsDoc.getPage(n).then(function (jp) {
+            var vp = jp.getViewport({ scale: 1 });
+            viewports[n] = { w: vp.width, h: vp.height, m: viewportMapper(vp.transform) };
+          });
+        });
+      })(p);
+    }
+    return chain.then(function () { return viewports; });
+  });
+}
 function exportPdf() {
   if (!state.pdfBytes) { setStatus("Open a PDF first.", true); return; }
   if (state.fields.length === 0) { setStatus("Add at least one field before exporting.", true); return; }
@@ -660,47 +694,55 @@ function exportPdf() {
   }
   setStatus("Building your filled PDF …");
   var PDFLib = window.PDFLib;
-  PDFLib.PDFDocument.load(state.pdfBytes).then(function (doc) {
-    return doc.embedFont(PDFLib.StandardFonts.Helvetica).then(function (font) {
-      var pages = doc.getPages();
-      var jobs = state.fields.map(function (field) {
-        var page = pages[field.page - 1];
-        if (!page) return Promise.resolve();
-        var pw = page.getWidth(), ph = page.getHeight();
-        var x = field.x * pw;
-        var w = field.w * pw;
-        var h = field.h * ph;
-        var yTop = ph - field.y * ph; // pdf-lib origin is bottom-left
-        if (field.type === "text" || field.type === "date") {
-          if (field.value) {
-            var size = Math.min(13, Math.max(8, h * 0.62));
-            page.drawText(field.value, {
-              x: x + 3, y: yTop - h + (h - size) / 2 + 1,
-              size: size, font: font, color: PDFLib.rgb(0.05, 0.1, 0.45)
+  loadViewports(state.pdfBytes).then(function (viewports) {
+    return PDFLib.PDFDocument.load(state.pdfBytes).then(function (doc) {
+      return doc.embedFont(PDFLib.StandardFonts.Helvetica).then(function (font) {
+        var pages = doc.getPages();
+        var ink = PDFLib.rgb(0.05, 0.1, 0.45);
+        var jobs = state.fields.map(function (field) {
+          var page = pages[field.page - 1];
+          var vp = viewports[field.page];
+          if (!page || !vp) return Promise.resolve();
+          var W = vp.w, H = vp.h, map = vp.m.map, angle = PDFLib.degrees(vp.m.angleDeg);
+          var vx0 = field.x * W, vy0 = field.y * H;
+          var wv = field.w * W, hv = field.h * H;
+          if (field.type === "text" || field.type === "date") {
+            if (field.value) {
+              var size = Math.min(13, Math.max(8, hv * 0.62));
+              var pt = map(vx0 + 3, vy0 + (hv - size) / 2 + size * 0.8);
+              page.drawText(field.value, {
+                x: pt[0], y: pt[1], size: size, font: font,
+                rotate: angle, color: ink
+              });
+            }
+            return Promise.resolve();
+          }
+          if (field.type === "checkbox") {
+            if (field.value === "checked") {
+              var s = Math.min(wv, hv) * 0.85;
+              var cp = map(vx0 + (wv - s * 0.6) / 2, vy0 + hv - s * 0.18);
+              page.drawText("X", {
+                x: cp[0], y: cp[1], size: s, font: font,
+                rotate: angle, color: ink
+              });
+            }
+            return Promise.resolve();
+          }
+          if (field.type === "signature" && field.value) {
+            var base64 = field.value.split(",")[1];
+            var bytes = Uint8Array.from(atob(base64), function (c) { return c.charCodeAt(0); });
+            return doc.embedPng(bytes).then(function (png) {
+              var o = map(vx0, vy0 + hv); // viewport bottom-left -> PDF user origin
+              page.drawImage(png, {
+                x: o[0], y: o[1], width: wv, height: hv,
+                rotate: angle
+              });
             });
           }
           return Promise.resolve();
-        }
-        if (field.type === "checkbox") {
-          if (field.value === "checked") {
-            var s = Math.min(w, h);
-            page.drawText("X", {
-              x: x + (w - s * 0.7) / 2, y: yTop - h + s * 0.18,
-              size: s * 0.85, font: font, color: PDFLib.rgb(0.05, 0.1, 0.45)
-            });
-          }
-          return Promise.resolve();
-        }
-        if (field.type === "signature" && field.value) {
-          var base64 = field.value.split(",")[1];
-          var bytes = Uint8Array.from(atob(base64), function (c) { return c.charCodeAt(0); });
-          return doc.embedPng(bytes).then(function (png) {
-            page.drawImage(png, { x: x, y: yTop - h, width: w, height: h });
-          });
-        }
-        return Promise.resolve();
+        });
+        return Promise.all(jobs).then(function () { return doc.save(); });
       });
-      return Promise.all(jobs).then(function () { return doc.save(); });
     });
   }).then(function (outBytes) {
     var outName = state.fileName.replace(/\.pdf$/i, "") + "-filled.pdf";
