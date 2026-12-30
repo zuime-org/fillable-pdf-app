@@ -138,6 +138,10 @@ main{max-width:980px;padding:18px 16px 72px}
  header h1{max-width:36vw}
 }
 
+
+.field-progress{font-size:12px;color:#2459b7;background:#edf3ff;border:1px solid #d8e5ff;border-radius:999px;padding:6px 10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:700px){.field-progress{order:5;font-size:10px;padding:5px 7px}}
+
 </style>
 </head>
 <body>
@@ -146,6 +150,7 @@ main{max-width:980px;padding:18px 16px 72px}
   <span class="tag">Fill &amp; sign print-only PDFs on your phone</span>
   <div class="spacer"></div>
   <span id="draftStatus" class="draft-status" aria-live="polite">No draft</span>
+  <span id="fieldProgress" class="field-progress" aria-live="polite">0 / 0 filled</span>
   <span id="quota"></span>
   <button id="openBtn" class="primary" type="button">Open PDF</button>
   <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
@@ -607,6 +612,7 @@ function addField(type, page, x, y, value) {
   recordUndo();
   state.fields.push(field);
   drawField(field);
+  updateFieldProgress();
   scheduleDraftSave();
   selectField(field.id);
   var input = fieldEl(field.id) && fieldEl(field.id).querySelector("input");
@@ -638,7 +644,7 @@ function drawField(field) {
     input.type = "text";
     input.value = field.value;
     input.placeholder = field.type === "date" ? "MM/DD/YYYY" : "Type here";
-    input.addEventListener("input", function () { recordUndo(); field.value = input.value; scheduleDraftSave(); });
+    input.addEventListener("input", function () { recordUndo(); field.value = input.value; updateFieldProgress(); scheduleDraftSave(); });
     input.addEventListener("keydown", function (ev) { if (ev.key === "Enter") input.blur(); });
     input.addEventListener("pointerdown", function () { selectField(field.id); });
     el.appendChild(input);
@@ -653,6 +659,7 @@ function drawField(field) {
       recordUndo();
       field.value = field.value === "checked" ? "" : "checked";
       check.textContent = field.value === "checked" ? "✕" : "";
+      updateFieldProgress();
       scheduleDraftSave();
     });
     el.appendChild(check);
@@ -676,6 +683,7 @@ function drawField(field) {
     state.fields = state.fields.filter(function (f) { return f.id !== field.id; });
     el.remove();
     if (state.selectedId === field.id) state.selectedId = null;
+    updateFieldProgress();
     scheduleDraftSave();
   });
   el.appendChild(del);
@@ -753,6 +761,7 @@ function undoFields() {
   state.selectedId = null;
   redrawFields();
   updateHistoryButtons();
+  updateFieldProgress();
   scheduleDraftSave();
   setStatus("Last change undone.");
 }
@@ -763,6 +772,7 @@ function redoFields() {
   state.selectedId = null;
   redrawFields();
   updateHistoryButtons();
+  updateFieldProgress();
   scheduleDraftSave();
   setStatus("Change restored.");
 }
@@ -779,8 +789,20 @@ function setDraftStatus(message, isError) {
   el.textContent = message;
   el.classList.toggle("error", !!isError);
 }
+
+function updateFieldProgress() {
+  var total = state.fields.length;
+  var filled = state.fields.filter(function (field) {
+    if (field.type === "checkbox") return field.value === "checked";
+    return typeof field.value === "string" && field.value.trim().length > 0;
+  }).length;
+  var el = $("fieldProgress");
+  if (el) el.textContent = filled + " / " + total + " filled";
+}
+
 function scheduleDraftSave() {
   if (!state.pdfDoc || !state.pdfBytes) return;
+  updateFieldProgress();
   setDraftStatus("Saving…");
   if (draftSaveTimer) clearTimeout(draftSaveTimer);
   draftSaveTimer = setTimeout(function () {
@@ -832,6 +854,7 @@ function restoreLocalDraft() {
     nextId = maxId + 1;
     state.fields.forEach(drawField);
     selectField(null);
+    updateFieldProgress();
     setDraftStatus("Draft restored");
     setStatus("Restored " + restored.length + " field(s) from this device.");
     return true;
@@ -1092,6 +1115,7 @@ function saveExport(outBytes, outName) {
 /* ---------- wiring ---------- */
 function init() {
   renderQuota();
+  updateFieldProgress();
   initSignaturePad();
   initPinchZoom();
   var input = $("fileInput");
@@ -1120,6 +1144,7 @@ function init() {
     state.selectedId = null;
     document.querySelectorAll(".field").forEach(function (el) { el.remove(); });
     updateHistoryButtons();
+    updateFieldProgress();
     scheduleDraftSave();
     setStatus("All fields cleared.");
   });
