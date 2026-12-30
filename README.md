@@ -85,3 +85,5 @@ deliberately and remove them from `.gitignore`.
   app truly works offline and passes review.
 - No analytics, no account, no server: keep it that way, it is
   the differentiator against subscription-trap competitors.
+
+## ready
