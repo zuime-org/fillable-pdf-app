@@ -115,6 +115,19 @@ main{max-width:980px;padding:18px 16px 72px}
  #status{font-size:12px;margin:8px 0}
 }
 
+
+/* History controls and keyboard-safe mobile layout */
+#undoBtn:disabled,#redoBtn:disabled{opacity:.38;cursor:not-allowed}
+@media(max-width:700px){
+ #undoBtn,#redoBtn{order:5;flex:1 1 calc(50% - 7px);min-height:38px;padding:7px 8px;font-size:12px}
+ #zoomBar{order:4;flex:1 1 100%;padding:2px 0}
+ #clearBtn{order:6}
+ #exportBtn{order:7}
+ body.keyboard-open #toolbar{display:none!important}
+ body.keyboard-open main{padding-bottom:24px}
+ body.keyboard-open .field.selected{scroll-margin:100px}
+}
+
 </style>
 </head>
 <body>
@@ -134,6 +147,8 @@ main{max-width:980px;padding:18px 16px 72px}
   <button type="button" data-tool="signature">✎ Signature</button>
   <div class="spacer"></div>
   <span id="zoomBar"><button type="button" id="zoomOut" aria-label="Zoom out">−</button><span id="zoomPct">100%</span><button type="button" id="zoomIn" aria-label="Zoom in">＋</button></span>
+<button type="button" id="undoBtn" disabled aria-label="Undo">↶ Undo</button>
+  <button type="button" id="redoBtn" disabled aria-label="Redo">↷ Redo</button>
   <button type="button" id="clearBtn">Clear fields</button>
   <button type="button" id="exportBtn" class="primary">Export filled PDF</button>
   <div class="hint" id="toolHint">Pick a tool, then tap anywhere on the page to place it. Drag the blue ⋮⋮ handle to move a field. Pinch with two fingers (or ＋/−) to zoom, drag the page to scroll. Tap a field to select it, ✕ deletes it.</div>
@@ -322,6 +337,7 @@ function openFile(file) {
   }).then(function (doc) {
     state.pdfDoc = doc;
     state.fields = [];
+    undoStack = []; redoStack = []; updateHistoryButtons();
     state.selectedId = null;
     $("drop").style.display = "none";
     $("toolbar").style.display = "flex";
@@ -574,6 +590,7 @@ function addField(type, page, x, y, value) {
     h: size.h,
     value: value || ""
   };
+  recordUndo();
   state.fields.push(field);
   drawField(field);
   selectField(field.id);
@@ -606,7 +623,8 @@ function drawField(field) {
     input.type = "text";
     input.value = field.value;
     input.placeholder = field.type === "date" ? "MM/DD/YYYY" : "Type here";
-    input.addEventListener("input", function () { field.value = input.value; });
+    input.addEventListener("input", function () { recordUndo(); field.value = input.value; });
+    input.addEventListener("keydown", function (ev) { if (ev.key === "Enter") input.blur(); });
     input.addEventListener("pointerdown", function () { selectField(field.id); });
     el.appendChild(input);
   } else if (field.type === "checkbox") {
@@ -617,6 +635,7 @@ function drawField(field) {
     check.addEventListener("pointerdown", function (ev) {
       ev.stopPropagation();
       selectField(field.id);
+      recordUndo();
       field.value = field.value === "checked" ? "" : "checked";
       check.textContent = field.value === "checked" ? "✕" : "";
     });
@@ -637,6 +656,7 @@ function drawField(field) {
   del.title = "Delete field";
   del.addEventListener("pointerdown", function (ev) {
     ev.stopPropagation();
+    recordUndo();
     state.fields = state.fields.filter(function (f) { return f.id !== field.id; });
     el.remove();
     if (state.selectedId === field.id) state.selectedId = null;
@@ -661,6 +681,7 @@ function makeDraggable(el, handle, field, overlay) {
     var input = el.querySelector("input");
     if (input) input.blur();
     try { handle.setPointerCapture(ev.pointerId); } catch (e) {}
+    recordUndo();
     var rect = overlay.getBoundingClientRect();
     var startX = ev.clientX, startY = ev.clientY;
     var origX = field.x, origY = field.y;
@@ -681,6 +702,49 @@ function makeDraggable(el, handle, field, overlay) {
     handle.addEventListener("pointerup", up);
     handle.addEventListener("pointercancel", up);
   });
+}
+
+
+/* ---------- field history: undo / redo ---------- */
+var undoStack = [], redoStack = [];
+function cloneFields(list) {
+  return list.map(function (f) {
+    return { id:f.id, page:f.page, type:f.type, x:f.x, y:f.y, w:f.w, h:f.h, value:f.value };
+  });
+}
+function recordUndo() {
+  undoStack.push(cloneFields(state.fields));
+  if (undoStack.length > 60) undoStack.shift();
+  redoStack = [];
+  updateHistoryButtons();
+}
+function updateHistoryButtons() {
+  var u=$("undoBtn"), r=$("redoBtn");
+  if (u) u.disabled = undoStack.length === 0;
+  if (r) r.disabled = redoStack.length === 0;
+}
+function redrawFields() {
+  document.querySelectorAll(".field").forEach(function(el){el.remove();});
+  state.fields.forEach(drawField);
+  selectField(state.selectedId);
+}
+function undoFields() {
+  if (!undoStack.length) return;
+  redoStack.push(cloneFields(state.fields));
+  state.fields = undoStack.pop();
+  state.selectedId = null;
+  redrawFields();
+  updateHistoryButtons();
+  setStatus("Last change undone.");
+}
+function redoFields() {
+  if (!redoStack.length) return;
+  undoStack.push(cloneFields(state.fields));
+  state.fields = redoStack.pop();
+  state.selectedId = null;
+  redrawFields();
+  updateHistoryButtons();
+  setStatus("Change restored.");
 }
 
 /* ---------- signature pad ---------- */
@@ -957,10 +1021,19 @@ function init() {
     b.addEventListener("click", function () { setTool(b.dataset.tool); });
   });
   $("clearBtn").addEventListener("click", function () {
+    if (state.fields.length) recordUndo();
     state.fields = [];
     state.selectedId = null;
     document.querySelectorAll(".field").forEach(function (el) { el.remove(); });
+    updateHistoryButtons();
     setStatus("All fields cleared.");
+  });
+  $("undoBtn").addEventListener("click", undoFields);
+  $("redoBtn").addEventListener("click", redoFields);
+  document.addEventListener("keydown", function(ev) {
+    var tag = ev.target && ev.target.tagName;
+    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.key.toLowerCase()==="z" && tag!=="INPUT" && tag!=="TEXTAREA") { ev.preventDefault(); undoFields(); }
+    else if (((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase()==="y") || ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key.toLowerCase()==="z")) { ev.preventDefault(); redoFields(); }
   });
   $("exportBtn").addEventListener("click", exportPdf);
 
@@ -977,6 +1050,24 @@ function init() {
   }
 }
 window.addEventListener("error", function(e){ try{ setStatus("Error: "+(e.message||e.type), true); }catch(_){} });
+
+/* Avoid covering the active PDF field with the Android/iOS software keyboard. */
+(function initKeyboardLayout(){
+  if (!window.visualViewport) return;
+  var initialHeight=window.visualViewport.height;
+  function update(){
+    var open=window.visualViewport.height < initialHeight*0.72;
+    document.body.classList.toggle("keyboard-open",open);
+  }
+  window.visualViewport.addEventListener("resize",update);
+  window.addEventListener("orientationchange",function(){initialHeight=window.visualViewport.height;update();});
+  document.addEventListener("focusin",function(ev){
+    if(ev.target && ev.target.matches && ev.target.matches(".field input")){
+      setTimeout(function(){ev.target.scrollIntoView({block:"center",behavior:"smooth"});},180);
+    }
+  });
+})();
+
 document.addEventListener("DOMContentLoaded", function(){ try{ init(); }catch(e){ setStatus("Startup error: "+(e&&e.message?e.message:e), true); } });
 </script>
 </body>
