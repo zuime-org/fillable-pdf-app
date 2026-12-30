@@ -820,16 +820,23 @@ function transformSelectedFields(mode) {
   var maxRight=Math.max.apply(null,fields.map(function(field){return field.x+field.w;}));
   var maxBottom=Math.max.apply(null,fields.map(function(field){return field.y+field.h;}));
   var dx=0,dy=0;
-  if(mode==="left")dx=-minX; else if(mode==="top")dy=-minY;
-  else if(mode==="left-nudge")dx=-0.008; else if(mode==="right-nudge")dx=0.008;
+  if(mode==="left-nudge")dx=-0.008; else if(mode==="right-nudge")dx=0.008;
   else if(mode==="up-nudge")dy=-0.008; else if(mode==="down-nudge")dy=0.008;
   dx=Math.max(-minX,Math.min(1-maxRight,dx));
   dy=Math.max(-minY,Math.min(1-maxBottom,dy));
-  if(Math.abs(dx)<0.0001&&Math.abs(dy)<0.0001)return;
+  var alignLeft=mode==="left", alignTop=mode==="top";
+  if(!alignLeft&&!alignTop&&Math.abs(dx)<0.0001&&Math.abs(dy)<0.0001)return;
+  if(alignLeft&&fields.every(function(field){return Math.abs(field.x-minX)<0.0001;}))return;
+  if(alignTop&&fields.every(function(field){return Math.abs(field.y-minY)<0.0001;}))return;
   recordUndo();
-  fields.forEach(function(field){field.x+=dx;field.y+=dy;var el=fieldEl(field.id);if(el){el.style.left=field.x*100+"%";el.style.top=field.y*100+"%";}});
+  fields.forEach(function(field){
+    if(alignLeft)field.x=minX; else field.x+=dx;
+    if(alignTop)field.y=minY; else field.y+=dy;
+    var el=fieldEl(field.id);
+    if(el){el.style.left=field.x*100+"%";el.style.top=field.y*100+"%";}
+  });
   scheduleDraftSave();
-  setStatus(mode==="left"?"Aligned "+fields.length+" fields to the left.":mode==="top"?"Aligned "+fields.length+" fields to the top.":"Moved "+fields.length+" selected fields.");
+  setStatus(alignLeft?"Aligned "+fields.length+" fields to a common left edge.":alignTop?"Aligned "+fields.length+" fields to a common top edge.":"Moved "+fields.length+" selected fields.");
 }
 function deleteSelectedFields() {
   var ids=selectedFieldIds().slice();
