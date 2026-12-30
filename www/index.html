@@ -165,6 +165,17 @@ main{max-width:980px;padding:18px 16px 72px}
 #ocrBtn:disabled{opacity:.55;cursor:wait}
 @media(max-width:700px){#ocrBtn{order:5;flex:1 1 calc(50% - 7px);min-height:44px;padding:8px 5px;font-size:12px}}
 
+
+.ocr-review-modal{max-width:520px;width:calc(100% - 28px);max-height:82vh;overflow:auto}
+.ocr-review-list{display:flex;flex-direction:column;gap:7px;max-height:48vh;overflow:auto;margin:12px 0}
+.ocr-review-row{display:flex;align-items:center;gap:12px;padding:11px;border:1px solid #dbe3f0;border-radius:10px;background:#f8faff;cursor:pointer}
+.ocr-review-row input{width:20px;height:20px;accent-color:#2563eb;flex:0 0 auto}
+.ocr-review-details{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ocr-review-details strong{font-size:14px;overflow-wrap:anywhere}
+.ocr-review-details small{font-size:12px;color:#64748b}
+.modal-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:14px}
+@media(max-width:600px){.ocr-review-modal{padding:16px}.modal-actions button{flex:1;min-height:44px}}
+
 </style>
 </head>
 <body>
@@ -213,6 +224,18 @@ main{max-width:980px;padding:18px 16px 72px}
   <div id="pages"></div>
 </main>
 <footer>Fillable PDF · Files are processed locally on this device · Not a legally binding e-signature service</footer>
+
+<div class="modal-back" id="ocrReviewModal" role="dialog" aria-modal="true" aria-labelledby="ocrReviewTitle">
+  <div class="modal ocr-review-modal">
+    <h3 id="ocrReviewTitle">Review OCR suggestions</h3>
+    <p id="ocrReviewSummary">Choose the fields you want to add. Check each position after applying.</p>
+    <div id="ocrReviewList" class="ocr-review-list"></div>
+    <div class="modal-actions">
+      <button type="button" id="ocrReviewCancel">Cancel</button>
+      <button type="button" id="ocrReviewApply" class="primary">Add selected fields</button>
+    </div>
+  </div>
+</div>
 
 <div class="modal-back" id="sigModal">
   <div class="modal">
@@ -1228,7 +1251,7 @@ function runOcrDetection() {
             var w=Math.min(0.88-x,Math.max(0.18,(pageW-last.x1-12)/pageW));
             var h=Math.max(0.022,Math.min(0.05,((last.y1-last.y0)*1.65)/pageH));
             if (w<0.12 || y+h>0.99) return;
-            candidates.push({page:pageNum,type:isDate?"date":"text",x:x,y:y,w:w,h:h,value:"",ocrConfidence:Math.round(confidence)});
+            candidates.push({page:pageNum,type:isDate?"date":"text",x:x,y:y,w:w,h:h,value:"",label:text,ocrConfidence:Math.round(confidence)});
           });
         });
       });
@@ -1246,24 +1269,84 @@ function runOcrDetection() {
         if (!duplicate && added.length<100) added.push(candidate);
       });
       if (added.length) {
-        recordUndo();
-        added.forEach(function(candidate) {
-          candidate.id=nextId++;
-          state.fields.push(candidate);
-          drawField(candidate);
-        });
-        updateFieldProgress();
-        scheduleDraftSave();
+        openOcrReview(added,lowConfidenceCount);
+        setStatus("OCR found "+added.length+" suggestions. Review and select fields before adding them.");
+      } else {
+        setStatus("OCR found no reliable supported labels. Skipped "+lowConfidenceCount+" low-confidence label(s). Try a clearer scan or use Find blank lines/manual fields.");
       }
-      setStatus(added.length
-        ? "OCR added "+added.length+" field suggestion(s) with at least 55% word confidence. Skipped "+lowConfidenceCount+" low-confidence label(s). Review positions before export."
-        : "OCR found no reliable supported labels. Skipped "+lowConfidenceCount+" low-confidence label(s). Try a clearer scan or use Find blank lines/manual fields.");
     });
   }).catch(function(err) {
     setStatus("OCR could not run: "+(err && err.message ? err.message : err),true);
   }).then(function() {
     if (button) button.disabled=false;
   });
+}
+
+
+/* ---------- staged OCR review ---------- */
+var pendingOcrCandidates = [];
+function openOcrReview(candidates, skippedCount) {
+  pendingOcrCandidates = candidates.slice();
+  var list=$("ocrReviewList");
+  list.textContent="";
+  $("ocrReviewSummary").textContent=candidates.length+" suggestions found. "+skippedCount+" low-confidence labels skipped. Select only the fields you want to add.";
+  candidates.forEach(function(candidate,index) {
+    var row=document.createElement("label");
+    row.className="ocr-review-row";
+    var check=document.createElement("input");
+    check.type="checkbox";
+    check.checked=true;
+    check.dataset.index=String(index);
+    var details=document.createElement("span");
+    details.className="ocr-review-details";
+    var title=document.createElement("strong");
+    title.textContent=candidate.label || (candidate.type==="date"?"Date field":"Text field");
+    var meta=document.createElement("small");
+    meta.textContent="Page "+candidate.page+" · "+candidate.type+" · "+candidate.ocrConfidence+"% confidence";
+    details.appendChild(title);
+    details.appendChild(meta);
+    row.appendChild(check);
+    row.appendChild(details);
+    list.appendChild(row);
+  });
+  $("ocrReviewModal").classList.add("open");
+}
+function closeOcrReview() {
+  $("ocrReviewModal").classList.remove("open");
+  pendingOcrCandidates=[];
+}
+function applySelectedOcr() {
+  var selected=[];
+  $("ocrReviewList").querySelectorAll('input[type="checkbox"]:checked').forEach(function(input) {
+    var candidate=pendingOcrCandidates[Number(input.dataset.index)];
+    if(candidate) selected.push(candidate);
+  });
+  var added=[];
+  selected.forEach(function(candidate) {
+    var duplicate=state.fields.some(function(current) {
+      return current.page===candidate.page && Math.abs(current.x-candidate.x)<0.035 &&
+        Math.abs(current.y-candidate.y)<0.03;
+    }) || added.some(function(current) {
+      return current.page===candidate.page && Math.abs(current.x-candidate.x)<0.035 &&
+        Math.abs(current.y-candidate.y)<0.03;
+    });
+    if(!duplicate && added.length<100) added.push(candidate);
+  });
+  if(added.length) {
+    recordUndo();
+    added.forEach(function(candidate) {
+      var field=Object.assign({},candidate);
+      delete field.label;
+      delete field.ocrConfidence;
+      field.id=nextId++;
+      state.fields.push(field);
+      drawField(field);
+    });
+    updateFieldProgress();
+    scheduleDraftSave();
+  }
+  closeOcrReview();
+  setStatus(added.length ? "Added "+added.length+" reviewed OCR field(s). Check positions before export." : "No OCR fields were added.");
 }
 
 /* ---------- signature pad ---------- */
@@ -1544,6 +1627,8 @@ function init() {
   $("suggestBtn").addEventListener("click", suggestPrintedFields);
   $("visualDetectBtn").addEventListener("click", detectPrintedLines);
   $("ocrBtn").addEventListener("click", runOcrDetection);
+  $("ocrReviewCancel").addEventListener("click", closeOcrReview);
+  $("ocrReviewApply").addEventListener("click", applySelectedOcr);
   $("clearBtn").addEventListener("click", function () {
     if (state.fields.length) recordUndo();
     state.fields = [];
