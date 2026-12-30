@@ -160,6 +160,11 @@ main{max-width:980px;padding:18px 16px 72px}
 #visualDetectBtn:disabled{opacity:.55;cursor:wait}
 @media(max-width:700px){#visualDetectBtn{order:4;flex:1 1 calc(50% - 7px);min-height:44px;padding:8px 5px;font-size:12px}}
 
+
+#ocrBtn{border:1px solid #c6b7f5;background:#f5f1ff;color:#5b36a6;font-weight:700}
+#ocrBtn:disabled{opacity:.55;cursor:wait}
+@media(max-width:700px){#ocrBtn{order:5;flex:1 1 calc(50% - 7px);min-height:44px;padding:8px 5px;font-size:12px}}
+
 </style>
 </head>
 <body>
@@ -182,6 +187,7 @@ main{max-width:980px;padding:18px 16px 72px}
   <button type="button" id="detectBtn" title="Find existing PDF form controls">✧ Detect fields</button>
   <button type="button" id="suggestBtn" title="Suggest fields from printed PDF labels">⌕ Suggest fields</button>
   <button type="button" id="visualDetectBtn" title="Find long blank lines in rendered PDF pages">▤ Find blank lines</button>
+  <button type="button" id="ocrBtn" title="Recognize printed and scanned form labels on this device">⌕ OCR scan</button>
   <div class="spacer"></div>
   <span id="zoomBar"><button type="button" id="zoomOut" aria-label="Zoom out">−</button><span id="zoomPct">100%</span><button type="button" id="zoomIn" aria-label="Zoom in">＋</button></span>
 <button type="button" id="undoBtn" disabled aria-label="Undo">↶ Undo</button>
@@ -1137,6 +1143,125 @@ function detectPrintedLines() {
   if (button) button.disabled=false;
 }
 
+
+/* ---------- local OCR for scanned/print-only PDFs ----------
+   Tesseract.js and language data are loaded on demand. PDF pixels are
+   processed in this WebView; no document is uploaded to an OCR API. */
+var ocrWorkerPromise = null;
+function loadOcrEngine() {
+  if (window.Tesseract && window.Tesseract.createWorker) return Promise.resolve(window.Tesseract);
+  if (window.__fillableOcrScriptPromise) return window.__fillableOcrScriptPromise;
+  window.__fillableOcrScriptPromise = new Promise(function(resolve,reject) {
+    var script=document.createElement("script");
+    script.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    script.async=true;
+    script.onload=function() {
+      if (window.Tesseract && window.Tesseract.createWorker) resolve(window.Tesseract);
+      else reject(new Error("OCR library loaded but its API was not found."));
+    };
+    script.onerror=function(){reject(new Error("Could not download the OCR engine. Check your internet connection and try again."));};
+    document.head.appendChild(script);
+  });
+  return window.__fillableOcrScriptPromise;
+}
+function getOcrWorker() {
+  if (ocrWorkerPromise) return ocrWorkerPromise;
+  ocrWorkerPromise=loadOcrEngine().then(function(Tesseract) {
+    return Tesseract.createWorker("eng+chi_sim", 1, {
+      logger:function(message) {
+        if (!message || !message.status) return;
+        var pct=typeof message.progress==="number" ? " "+Math.round(message.progress*100)+"%" : "";
+        setStatus("Preparing OCR engine: "+message.status+pct+" (first use may take a while)…");
+      }
+    });
+  }).catch(function(err){ocrWorkerPromise=null;throw err;});
+  return ocrWorkerPromise;
+}
+function runOcrDetection() {
+  if (!state.pdfDoc) { setStatus("Open a PDF first.",true); return; }
+  var button=$("ocrBtn");
+  if (button) button.disabled=true;
+  setStatus("Preparing on-device OCR. The first run downloads the recognition engine and language data…");
+  getOcrWorker().then(function(worker) {
+    var wraps=Array.prototype.slice.call(document.querySelectorAll(".page-wrap"));
+    var candidates=[];
+    var chain=Promise.resolve();
+    wraps.forEach(function(wrap,index) {
+      chain=chain.then(function() {
+        var canvas=wrap.querySelector("canvas");
+        var overlay=wrap.querySelector(".overlay");
+        if (!canvas || !overlay) return;
+        setStatus("OCR scanning page "+(index+1)+" of "+wraps.length+"…");
+        return worker.recognize(canvas).then(function(result) {
+          var words=(result && result.data && result.data.words) || [];
+          var lines=[];
+          words.forEach(function(word) {
+            if (!word || !word.text || !word.bbox) return;
+            var text=String(word.text).trim();
+            if (!text) return;
+            var box=word.bbox;
+            var cy=(box.y0+box.y1)/2;
+            var line=null;
+            for (var i=lines.length-1;i>=0;i--) {
+              if (Math.abs(lines[i].cy-cy)<Math.max(12,(box.y1-box.y0)*0.65)) {line=lines[i];break;}
+            }
+            if (!line) {line={cy:cy,words:[]};lines.push(line);}
+            line.words.push(word);
+          });
+          var pageNum=parseInt(overlay.dataset.page,10);
+          lines.forEach(function(line) {
+            line.words.sort(function(a,b){return a.bbox.x0-b.bbox.x0;});
+            var text=line.words.map(function(w){return w.text;}).join(" ").replace(/[：:＊*]/g," ").replace(/\s+/g," ").trim();
+            var compact=text.toLowerCase();
+            var isDate=/\b(date of birth|date|dob)\b|出生日期|日期/.test(compact);
+            var isLabel=/\b(first name|last name|full name|name|date of birth|date|dob|age|school|address|city|state|zip code|postal code|phone|mobile|email address|email|parent|guardian|emergency contact|allergies|medication|company|title|signature)\b|姓名|名字|出生日期|日期|年龄|学校|地址|电话|手机|邮箱|紧急联系人|过敏|药物/.test(compact);
+            if (!isLabel) return;
+            var last=line.words[line.words.length-1].bbox;
+            var first=line.words[0].bbox;
+            var pageW=canvas.width,pageH=canvas.height;
+            var x=Math.max(0,first.x0/pageW);
+            var y=Math.min(0.94,(Math.max.apply(null,line.words.map(function(w){return w.bbox.y1;}))+4)/pageH);
+            var w=Math.min(0.88-x,Math.max(0.18,(pageW-last.x1-12)/pageW));
+            var h=Math.max(0.022,Math.min(0.05,((last.y1-last.y0)*1.65)/pageH));
+            if (w<0.12 || y+h>0.99) return;
+            candidates.push({page:pageNum,type:isDate?"date":"text",x:x,y:y,w:w,h:h,value:""});
+          });
+        });
+      });
+    });
+    return chain.then(function() {
+      var added=[];
+      candidates.forEach(function(candidate) {
+        var duplicate=state.fields.some(function(current) {
+          return current.page===candidate.page && Math.abs(current.x-candidate.x)<0.035 &&
+            Math.abs(current.y-candidate.y)<0.03;
+        }) || added.some(function(current) {
+          return current.page===candidate.page && Math.abs(current.x-candidate.x)<0.035 &&
+            Math.abs(current.y-candidate.y)<0.03;
+        });
+        if (!duplicate && added.length<100) added.push(candidate);
+      });
+      if (added.length) {
+        recordUndo();
+        added.forEach(function(candidate) {
+          candidate.id=nextId++;
+          state.fields.push(candidate);
+          drawField(candidate);
+        });
+        updateFieldProgress();
+        scheduleDraftSave();
+      }
+      setStatus(added.length
+        ? "OCR found "+added.length+" possible field label(s). Review every position and remove false positives before export."
+        : "OCR finished but no supported form labels were found. You can still use Find blank lines or add fields manually.");
+    });
+  }).catch(function(err) {
+    setStatus("OCR could not run: "+(err && err.message ? err.message : err),true);
+  }).then(function() {
+    if (button) button.disabled=false;
+  });
+}
+
 /* ---------- signature pad ---------- */
 var sigCtx = null, sigDrawing = false, sigHasInk = false;
 function openSignaturePad() {
@@ -1414,6 +1539,7 @@ function init() {
   $("detectBtn").addEventListener("click", detectPdfFields);
   $("suggestBtn").addEventListener("click", suggestPrintedFields);
   $("visualDetectBtn").addEventListener("click", detectPrintedLines);
+  $("ocrBtn").addEventListener("click", runOcrDetection);
   $("clearBtn").addEventListener("click", function () {
     if (state.fields.length) recordUndo();
     state.fields = [];
