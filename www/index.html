@@ -23,7 +23,7 @@ button.active{background:#dbeafe;border-color:var(--accent);color:var(--accent-d
 #toolbar .hint{font-size:12px;color:var(--muted);width:100%}
 #quota{font-size:12px;color:var(--muted)}
 #quota b{color:var(--ink)}
-main{max-width:900px;margin:0 auto;padding:18px 12px 60px}
+main{max-width:900px;margin:0 auto;padding:18px 12px 60px;overflow-x:auto}
 #drop{border:2px dashed #cbd5e1;border-radius:14px;background:var(--card);padding:44px 20px;text-align:center}
 #drop.drag{border-color:var(--accent);background:#eff6ff}
 #drop h2{margin:0 0 8px;font-size:22px}
@@ -33,21 +33,25 @@ main{max-width:900px;margin:0 auto;padding:18px 12px 60px}
 #drop .step b{color:var(--ink)}
 #status{font-size:13px;color:var(--muted);text-align:center;margin:12px 0;min-height:18px}
 #status.error{color:var(--danger)}
-.page-wrap{position:relative;margin:0 auto 18px;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.12);width:fit-content;max-width:100%}
+.page-wrap{position:relative;margin:0 auto 18px;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.12);width:fit-content}
+.page-wrap.zoomed{margin-left:0;margin-right:0}
 .page-wrap canvas{display:block;max-width:100%;height:auto}
 .page-label{position:absolute;left:8px;top:8px;background:rgba(17,24,39,.75);color:#fff;font-size:11px;padding:2px 8px;border-radius:99px;pointer-events:none;z-index:3}
-.overlay{position:absolute;inset:0;z-index:2}
+.overlay{position:absolute;inset:0;z-index:2;touch-action:none}
 .overlay.placing{cursor:crosshair}
-.field{position:absolute;border:1.5px solid var(--accent);background:rgba(37,99,235,.08);border-radius:4px;min-width:24px;min-height:18px}
+.field{position:absolute;border:1.5px solid var(--accent);background:rgba(37,99,235,.08);border-radius:4px;min-width:24px;min-height:22px;touch-action:none}
 .field.selected{border-color:var(--danger);background:rgba(220,38,38,.06)}
 .field input[type=text]{width:100%;height:100%;border:0;background:transparent;font:inherit;font-size:14px;padding:1px 4px;outline:none;color:#1e3a8a}
 .field .check{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:16px;color:#1e3a8a;cursor:pointer;user-select:none}
 .field img.sig{width:100%;height:100%;object-fit:contain;pointer-events:none}
 .field .del{position:absolute;right:-9px;top:-9px;width:18px;height:18px;border-radius:50%;background:var(--danger);color:#fff;border:0;font-size:11px;line-height:1;padding:0;display:none;z-index:4}
 .field.selected .del{display:block}
-.field .grip{position:absolute;left:0;top:0;width:14px;height:100%;cursor:move;background:rgba(37,99,235,.25);border-radius:3px 0 0 3px}
+.field .grip{position:absolute;left:0;top:0;width:30px;height:100%;min-height:26px;cursor:move;background:rgba(37,99,235,.35);border-radius:3px 0 0 3px;touch-action:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;user-select:none;-webkit-user-select:none;z-index:2}
 .field.checkbox-field,.field.signature-field{padding-left:0}
-.field.text-field,.field.date-field{padding-left:14px}
+.field.text-field,.field.date-field{padding-left:30px}
+#zoomBar{display:none;gap:6px;align-items:center}
+#zoomBar button{padding:6px 10px}
+#zoomPct{font-size:12px;color:var(--muted);min-width:38px;text-align:center}
 .modal-back{position:fixed;inset:0;background:rgba(17,24,39,.55);z-index:50;display:none;align-items:center;justify-content:center;padding:16px}
 .modal-back.open{display:flex}
 .modal{background:#fff;border-radius:14px;padding:20px;max-width:560px;width:100%}
@@ -78,9 +82,10 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   <button type="button" data-tool="checkbox">＋ Checkbox</button>
   <button type="button" data-tool="signature">✎ Signature</button>
   <div class="spacer"></div>
+  <span id="zoomBar"><button type="button" id="zoomOut" aria-label="Zoom out">−</button><span id="zoomPct">100%</span><button type="button" id="zoomIn" aria-label="Zoom in">＋</button></span>
   <button type="button" id="clearBtn">Clear fields</button>
   <button type="button" id="exportBtn" class="primary">Export filled PDF</button>
-  <div class="hint" id="toolHint">Pick a tool, then tap anywhere on the page to place it. Drag the blue bar to move a field. Tap a field to select it, ✕ deletes it.</div>
+  <div class="hint" id="toolHint">Pick a tool, then tap anywhere on the page to place it. Drag the blue ⋮⋮ handle to move a field. Pinch with two fingers (or ＋/−) to zoom, drag the page to scroll. Tap a field to select it, ✕ deletes it.</div>
 </div>
 
 <main>
@@ -154,7 +159,9 @@ var state = {
   tool: null,          // "text" | "date" | "checkbox" | "signature"
   fields: [],          // {id,page,type,x,y,w,h,value} x/y/w/h are fractions of page size
   selectedId: null,
-  pendingSignatureAt: null
+  pendingSignatureAt: null,
+  zoom: 1,
+  pinching: false
 };
 var nextId = 1;
 
@@ -267,6 +274,8 @@ function openFile(file) {
     state.selectedId = null;
     $("drop").style.display = "none";
     $("toolbar").style.display = "flex";
+    $("zoomBar").style.display = "inline-flex";
+    state.zoom = 1;
     return renderAllPages();
   }).then(function () {
     setStatus(state.fileName + " · " + state.pdfDoc.numPages + " page(s). Pick a tool above, then tap the page to place a field.");
@@ -287,6 +296,7 @@ function renderAllPages() {
       var viewport = page.getViewport({ scale: scale * 2 }); // 2x for sharpness
       var wrap = document.createElement("div");
       wrap.className = "page-wrap";
+      wrap.dataset.baseWidth = String(Math.round(base.width * scale));
       wrap.style.width = Math.round(base.width * scale) + "px";
       var canvas = document.createElement("canvas");
       canvas.width = viewport.width;
@@ -309,7 +319,7 @@ function renderAllPages() {
   for (var i = 1; i <= state.pdfDoc.numPages; i++) {
     (function (n) { chain = chain.then(function () { return renderOne(n); }); })(i);
   }
-  return chain;
+  return chain.then(function(){ applyZoom(1); });
 }
 
 /* ---------- fields ---------- */
@@ -329,24 +339,114 @@ function setTool(tool) {
   });
   $("toolHint").textContent = state.tool
     ? "Tap on the page to place the " + state.tool + " field."
-    : "Pick a tool, then tap anywhere on the page to place it. Drag the blue bar to move a field. Tap a field to select it, ✕ deletes it.";
+    : "Pick a tool, then tap anywhere on the page to place it. Drag the blue ⋮⋮ handle to move a field. Pinch with two fingers (or ＋/−) to zoom, drag the page to scroll. Tap a field to select it, ✕ deletes it.";
 }
 
+var lastTapAt = 0;
 function onOverlayPointerDown(ev) {
   var overlay = ev.currentTarget;
   if (ev.target !== overlay) return; // tapped an existing field
-  selectField(null);
-  if (!state.tool) return;
-  var rect = overlay.getBoundingClientRect();
-  var x = (ev.clientX - rect.left) / rect.width;
-  var y = (ev.clientY - rect.top) / rect.height;
-  var page = parseInt(overlay.dataset.page, 10);
-  if (state.tool === "signature") {
-    state.pendingSignatureAt = { page: page, x: x, y: y };
-    openSignaturePad();
-    return;
+  if (ev.pointerType === "touch" && !ev.isPrimary) return; // pinch handled separately
+  var startX = ev.clientX, startY = ev.clientY, lastX = ev.clientX, lastY = ev.clientY;
+  var moved = false;
+  function move(e) {
+    if (state.pinching) return;
+    if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) > 10) moved = true;
+    if (moved) { // drag empty page area = scroll / pan
+      var main = document.querySelector("main");
+      if (main) main.scrollLeft -= (e.clientX - lastX);
+      window.scrollBy(0, -(e.clientY - lastY));
+    }
+    lastX = e.clientX; lastY = e.clientY;
   }
-  addField(state.tool, page, x, y, state.tool === "date" ? todayString() : "");
+  function up(e) {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    window.removeEventListener("pointercancel", up);
+    if (moved || state.pinching || e.type === "pointercancel") return;
+    var now = Date.now();
+    if (!state.tool && now - lastTapAt < 350) { // double-tap toggles zoom
+      lastTapAt = 0;
+      applyZoom(state.zoom > 1.05 ? 1 : 2, e.clientX, e.clientY);
+      return;
+    }
+    lastTapAt = now;
+    selectField(null);
+    if (!state.tool) return;
+    var rect = overlay.getBoundingClientRect();
+    var x = (e.clientX - rect.left) / rect.width;
+    var y = (e.clientY - rect.top) / rect.height;
+    var page = parseInt(overlay.dataset.page, 10);
+    if (state.tool === "signature") {
+      state.pendingSignatureAt = { page: page, x: x, y: y };
+      openSignaturePad();
+      return;
+    }
+    addField(state.tool, page, x, y, state.tool === "date" ? todayString() : "");
+  }
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", up);
+}
+
+/* ---------- zoom: pinch, buttons, double-tap ---------- */
+function applyZoom(z, cx, cy) {
+  z = Math.min(3, Math.max(1, z));
+  var old = state.zoom || 1;
+  if (Math.abs(z - old) < 0.001 && cx === undefined) { /* still relabel */ }
+  var main = document.querySelector("main");
+  var ratio = z / old;
+  document.querySelectorAll(".page-wrap").forEach(function (wrap) {
+    var baseW = parseFloat(wrap.dataset.baseWidth || "0");
+    if (!baseW) return;
+    var w = Math.round(baseW * z);
+    wrap.style.width = w + "px";
+    wrap.classList.toggle("zoomed", z > 1.01);
+    var canvas = wrap.querySelector("canvas");
+    if (canvas) canvas.style.width = w + "px";
+  });
+  state.zoom = z;
+  var pct = $("zoomPct");
+  if (pct) pct.textContent = Math.round(z * 100) + "%";
+  if (cx !== undefined && ratio !== 1) {
+    if (main) main.scrollLeft = (main.scrollLeft + cx) * ratio - cx;
+    window.scrollTo(window.scrollX, (window.scrollY + cy) * ratio - cy);
+  }
+}
+function initPinchZoom() {
+  var pages = $("pages");
+  var startDist = 0, startZoom = 1, pinching = false;
+  function dist(t) {
+    var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  pages.addEventListener("touchstart", function (ev) {
+    if (ev.touches.length === 2) {
+      pinching = true; state.pinching = true;
+      startDist = dist(ev.touches);
+      startZoom = state.zoom;
+      ev.preventDefault();
+    }
+  }, { passive: false });
+  pages.addEventListener("touchmove", function (ev) {
+    if (pinching && ev.touches.length === 2) {
+      ev.preventDefault();
+      var midX = (ev.touches[0].clientX + ev.touches[1].clientX) / 2;
+      var midY = (ev.touches[0].clientY + ev.touches[1].clientY) / 2;
+      if (startDist > 0) applyZoom(startZoom * dist(ev.touches) / startDist, midX, midY);
+    }
+  }, { passive: false });
+  ["touchend", "touchcancel"].forEach(function (name) {
+    pages.addEventListener(name, function (ev) {
+      if (ev.touches.length < 2) { pinching = false; setTimeout(function(){ state.pinching = false; }, 50); }
+    }, { passive: false });
+  });
+  $("zoomIn").addEventListener("click", function () {
+    applyZoom(state.zoom * 1.25, window.innerWidth / 2, window.innerHeight / 2);
+  });
+  $("zoomOut").addEventListener("click", function () {
+    applyZoom(state.zoom / 1.25, window.innerWidth / 2, window.innerHeight / 2);
+  });
 }
 
 function todayString() {
@@ -391,6 +491,7 @@ function drawField(field) {
   var grip = document.createElement("div");
   grip.className = "grip";
   grip.title = "Drag to move";
+  grip.textContent = "⋮⋮";
   el.appendChild(grip);
 
   if (field.type === "text" || field.type === "date") {
@@ -450,21 +551,28 @@ function makeDraggable(el, handle, field, overlay) {
     ev.preventDefault();
     ev.stopPropagation();
     selectField(field.id);
+    var input = el.querySelector("input");
+    if (input) input.blur();
+    try { handle.setPointerCapture(ev.pointerId); } catch (e) {}
     var rect = overlay.getBoundingClientRect();
     var startX = ev.clientX, startY = ev.clientY;
     var origX = field.x, origY = field.y;
     function move(e) {
+      if (state.pinching) return;
+      e.preventDefault();
       field.x = Math.min(Math.max(origX + (e.clientX - startX) / rect.width, 0), 1 - field.w);
       field.y = Math.min(Math.max(origY + (e.clientY - startY) / rect.height, 0), 1 - field.h);
       el.style.left = field.x * 100 + "%";
       el.style.top = field.y * 100 + "%";
     }
     function up() {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
     }
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
   });
 }
 
@@ -631,6 +739,7 @@ function saveExport(outBytes, outName) {
 function init() {
   renderQuota();
   initSignaturePad();
+  initPinchZoom();
   var input = $("fileInput");
   $("openBtn").addEventListener("click", function () { input.click(); });
   $("dropOpenBtn").addEventListener("click", function () { input.click(); });
