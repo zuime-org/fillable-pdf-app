@@ -184,6 +184,7 @@ main{max-width:980px;padding:18px 16px 72px}
 .field.selected{outline:2px solid var(--danger);outline-offset:1px}
 #toolbar button.active{background:#fff7ed;border-color:#d97706;color:#92400e}
 @media(max-width:700px){#toolbar{gap:6px;padding:8px}#toolbar button{min-height:40px;padding:7px 9px;font-size:12px}#toolbar .hint{font-size:11px}}
+.radio-choice{width:100%;height:100%;border:1.5px solid #1d4ed8;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#1d4ed8;font-size:clamp(8px,1.4vw,16px);line-height:1;cursor:pointer;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -202,6 +203,7 @@ main{max-width:980px;padding:18px 16px 72px}
   <button type="button" data-tool="text">＋ Text</button>
   <button type="button" data-tool="date">＋ Date</button>
   <button type="button" data-tool="checkbox">＋ Checkbox</button>
+  <button type="button" data-tool="radio">◉ Radio</button>
   <button type="button" data-tool="signature">✎ Signature</button>
   <button type="button" id="detectBtn" title="Find existing PDF form controls">✧ Detect fields</button>
   <button type="button" id="suggestBtn" title="Suggest fields from printed PDF labels">⌕ Suggest fields</button>
@@ -509,6 +511,7 @@ var DEFAULT_SIZE = {
   text: { w: 0.32, h: 0.032 },
   date: { w: 0.18, h: 0.032 },
   checkbox: { w: 0.035, h: 0.028 },
+  radio: { w: 0.035, h: 0.035 },
   signature: { w: 0.34, h: 0.075 }
 };
 
@@ -680,7 +683,8 @@ function addField(type, page, x, y, value) {
     y: Math.min(Math.max(y - size.h / 2, 0), 1 - size.h),
     w: size.w,
     h: size.h,
-    value: value || ""
+    value: value || "",
+    group: type === "radio" ? "radio-default" : undefined
   };
   recordUndo();
   state.fields.push(field);
@@ -747,6 +751,29 @@ function drawField(field) {
       scheduleDraftSave();
     });
     el.appendChild(check);
+  } else if (field.type === "radio") {
+    var radio=document.createElement("div");
+    radio.className="radio-choice";
+    radio.setAttribute("role","radio");
+    radio.setAttribute("aria-checked",field.value==="selected"?"true":"false");
+    radio.textContent=field.value==="selected"?"●":"";
+    radio.title="Select this option";
+    radio.addEventListener("pointerdown",function(ev){
+      ev.stopPropagation();selectField(field.id);
+      if(field.value==="selected")return;
+      recordUndo();
+      state.fields.forEach(function(other){
+        if(other.type==="radio"&&other.group===field.group){
+          other.value="";
+          var node=fieldEl(other.id);
+          var mark=node&&node.querySelector(".radio-choice");
+          if(mark){mark.textContent="";mark.setAttribute("aria-checked","false");}
+        }
+      });
+      field.value="selected";radio.textContent="●";radio.setAttribute("aria-checked","true");
+      updateFieldProgress();scheduleDraftSave();
+    });
+    el.appendChild(radio);
   } else if (field.type === "signature") {
     var img = document.createElement("img");
     img.className = "sig";
@@ -960,7 +987,7 @@ function makeDraggable(el, handle, field, overlay) {
 var undoStack = [], redoStack = [];
 function cloneFields(list) {
   return list.map(function (f) {
-    return { id:f.id, page:f.page, type:f.type, x:f.x, y:f.y, w:f.w, h:f.h, value:f.value, required:!!f.required };
+    return { id:f.id, page:f.page, type:f.type, x:f.x, y:f.y, w:f.w, h:f.h, value:f.value, required:!!f.required, group:f.group };
   });
 }
 function recordUndo() {
@@ -1019,6 +1046,7 @@ function updateFieldProgress() {
   var total = state.fields.length;
   var filled = state.fields.filter(function (field) {
     if (field.type === "checkbox") return field.value === "checked";
+    if (field.type === "radio") return field.value === "selected";
     return typeof field.value === "string" && field.value.trim().length > 0;
   }).length;
   var el = $("fieldProgress");
@@ -1073,7 +1101,7 @@ function restoreLocalDraft() {
       var id = Number(field.id);
       if (!Number.isInteger(id) || id < 1) id = maxId + 1;
       maxId = Math.max(maxId, id);
-      restored.push({id:id,page:field.page,type:field.type,x:field.x,y:field.y,w:field.w,h:field.h,value:field.value,required:field.required===true});
+      restored.push({id:id,page:field.page,type:field.type,x:field.x,y:field.y,w:field.w,h:field.h,value:field.value,required:field.required===true,group:field.group});
     });
     state.fields = restored;
     nextId = maxId + 1;
@@ -1655,6 +1683,7 @@ function validateRequiredFields() {
   var missing=state.fields.filter(function(field) {
     if (!field.required) return false;
     if (field.type==="checkbox") return field.value!=="checked";
+    if (field.type==="radio") return field.value!=="selected";
     return typeof field.value!=="string" || !field.value.trim();
   });
   document.querySelectorAll(".field.required-missing").forEach(function(el){el.classList.remove("required-missing");});
@@ -1730,6 +1759,13 @@ function exportPdf() {
                 rotate: angle, color: ink
               });
             }
+            return Promise.resolve();
+          }
+          if (field.type === "radio") {
+            var r=Math.min(wv,hv)*0.36;
+            var center=map(vx0+wv/2,vy0+hv/2);
+            page.drawCircle({x:center[0],y:center[1],size:r,borderColor:ink,borderWidth:1.1,color:PDFLib.rgb(1,1,1),rotate:angle});
+            if(field.value==="selected") page.drawCircle({x:center[0],y:center[1],size:r*0.52,color:ink,rotate:angle});
             return Promise.resolve();
           }
           if (field.type === "signature" && field.value) {
