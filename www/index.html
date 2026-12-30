@@ -155,6 +155,11 @@ main{max-width:980px;padding:18px 16px 72px}
 #suggestBtn:disabled{opacity:.55;cursor:wait}
 @media(max-width:700px){#suggestBtn{order:3;flex:1 1 calc(50% - 7px);min-height:44px;padding:8px 5px;font-size:12px}}
 
+
+#visualDetectBtn{border:1px solid #b8dfd0;background:#effaf5;color:#176447;font-weight:650}
+#visualDetectBtn:disabled{opacity:.55;cursor:wait}
+@media(max-width:700px){#visualDetectBtn{order:4;flex:1 1 calc(50% - 7px);min-height:44px;padding:8px 5px;font-size:12px}}
+
 </style>
 </head>
 <body>
@@ -176,6 +181,7 @@ main{max-width:980px;padding:18px 16px 72px}
   <button type="button" data-tool="signature">✎ Signature</button>
   <button type="button" id="detectBtn" title="Find existing PDF form controls">✧ Detect fields</button>
   <button type="button" id="suggestBtn" title="Suggest fields from printed PDF labels">⌕ Suggest fields</button>
+  <button type="button" id="visualDetectBtn" title="Find long blank lines in rendered PDF pages">▤ Find blank lines</button>
   <div class="spacer"></div>
   <span id="zoomBar"><button type="button" id="zoomOut" aria-label="Zoom out">−</button><span id="zoomPct">100%</span><button type="button" id="zoomIn" aria-label="Zoom in">＋</button></span>
 <button type="button" id="undoBtn" disabled aria-label="Undo">↶ Undo</button>
@@ -1034,6 +1040,103 @@ function suggestPrintedFields() {
   }).then(function(){ if(button) button.disabled=false; });
 }
 
+
+/* ---------- offline visual blank-line suggestions ----------
+   Uses the already-rendered PDF canvas. This is a conservative geometric
+   heuristic (not OCR): it finds long, thin horizontal rules and proposes
+   editable fields immediately above them. Every result needs user review. */
+function detectPrintedLines() {
+  if (!state.pdfDoc) { setStatus("Open a PDF first.", true); return; }
+  var button = $("visualDetectBtn");
+  if (button) button.disabled = true;
+  setStatus("Scanning page images for long blank lines…");
+  var candidates = [];
+  try {
+    document.querySelectorAll(".page-wrap").forEach(function(wrap) {
+      var canvas = wrap.querySelector("canvas");
+      var overlay = wrap.querySelector(".overlay");
+      if (!canvas || !overlay || !canvas.width || !canvas.height) return;
+      var ctx = canvas.getContext("2d", {willReadFrequently:true});
+      var image = ctx.getImageData(0,0,canvas.width,canvas.height);
+      var data = image.data, width = canvas.width, height = canvas.height;
+      var rowStep = Math.max(1,Math.floor(height/1100));
+      var xStep = Math.max(1,Math.floor(width/1000));
+      var active = [];
+      for (var y= Math.floor(height*0.035); y<height*0.97; y+=rowStep) {
+        var runs=[], start=-1, last=-1;
+        for (var x= Math.floor(width*0.035); x<width*0.97; x+=xStep) {
+          var p=(y*width+x)*4;
+          var dark=data[p]<105 && data[p+1]<105 && data[p+2]<105 && data[p+3]>180;
+          if (dark) {
+            if (start<0) start=x;
+            last=x;
+          } else if (start>=0) {
+            if (last-start>=width*0.16) runs.push({x1:start,x2:last,y:y});
+            start=-1; last=-1;
+          }
+        }
+        if (start>=0 && last-start>=width*0.16) runs.push({x1:start,x2:last,y:y});
+        runs.forEach(function(run) {
+          var match=null;
+          for (var j=active.length-1;j>=0;j--) {
+            var old=active[j];
+            if (y-old.y>rowStep*4) { active.splice(j,1); continue; }
+            var overlap=Math.min(old.x2,run.x2)-Math.max(old.x1,run.x1);
+            if (overlap>Math.min(old.x2-old.x1,run.x2-run.x1)*0.65) { match=old; break; }
+          }
+          if (match) {
+            match.x1=Math.min(match.x1,run.x1);
+            match.x2=Math.max(match.x2,run.x2);
+            match.y= Math.round((match.y+run.y)/2);
+            match.thickness++;
+          } else active.push({x1:run.x1,x2:run.x2,y:y,thickness:1});
+        });
+      }
+      var pageNum=parseInt(overlay.dataset.page,10);
+      active.forEach(function(line) {
+        var lineWidth=line.x2-line.x1;
+        if (lineWidth<width*0.18 || line.thickness>5) return;
+        var x=line.x1/width, w=lineWidth/width;
+        var h=0.028;
+        var y=line.y/height-h*1.25;
+        if (y<0.01 || x+w>0.985) return;
+        candidates.push({page:pageNum,type:"text",x:x,y:y,w:Math.min(w,0.92-x),h:h,value:""});
+      });
+    });
+  } catch (err) {
+    setStatus("Visual scan is unavailable for this PDF: " + (err && err.message ? err.message : err),true);
+    if (button) button.disabled=false;
+    return;
+  }
+  var added=[];
+  candidates.forEach(function(candidate) {
+    var duplicate=state.fields.some(function(current) {
+      return current.page===candidate.page &&
+        Math.abs(current.x-candidate.x)<0.035 &&
+        Math.abs(current.y-candidate.y)<0.025;
+    }) || added.some(function(current) {
+      return current.page===candidate.page &&
+        Math.abs(current.x-candidate.x)<0.035 &&
+        Math.abs(current.y-candidate.y)<0.025;
+    });
+    if (!duplicate && added.length<120) added.push(candidate);
+  });
+  if (added.length) {
+    recordUndo();
+    added.forEach(function(candidate) {
+      candidate.id=nextId++;
+      state.fields.push(candidate);
+      drawField(candidate);
+    });
+    updateFieldProgress();
+    scheduleDraftSave();
+  }
+  setStatus(added.length
+    ? "Found " + added.length + " possible blank-line field(s). Lines and table borders can also be detected—review, move or delete suggestions before export."
+    : "No long blank lines detected. This offline scan does not read text or recognize scanned form labels; try Suggest fields or place fields manually.");
+  if (button) button.disabled=false;
+}
+
 /* ---------- signature pad ---------- */
 var sigCtx = null, sigDrawing = false, sigHasInk = false;
 function openSignaturePad() {
@@ -1310,6 +1413,7 @@ function init() {
   });
   $("detectBtn").addEventListener("click", detectPdfFields);
   $("suggestBtn").addEventListener("click", suggestPrintedFields);
+  $("visualDetectBtn").addEventListener("click", detectPrintedLines);
   $("clearBtn").addEventListener("click", function () {
     if (state.fields.length) recordUndo();
     state.fields = [];
