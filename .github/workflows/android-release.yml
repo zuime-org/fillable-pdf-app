@@ -101,6 +101,21 @@ jobs:
             cat android/app/src/main/assets/capacitor.plugins.json
           fi
 
+      - name: Set Android version (name from tag, code from run number)
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          VER="${TAG#android-v}"
+          # Play already has versionCode 1 (Capacitor default), so the
+          # code must increase every release. github.run_number is
+          # monotonic for this workflow; versionName still from tag.
+          VC="$RUN_NUMBER"
+          echo "versionName=$VER versionCode=$VC"
+          sed -i -E "s/versionCode [0-9]+/versionCode $VC/" android/app/build.gradle
+          sed -i -E "s/versionName \"[^\"]*\"/versionName \"$VER\"/" android/app/build.gradle
+          grep -E 'versionCode|versionName' android/app/build.gradle
+
       - name: Build release AAB + APK
         working-directory: android
         run: ./gradlew bundleRelease assembleRelease
@@ -174,8 +189,7 @@ jobs:
           gh release create "$TAG" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "$APP_DISPLAY_NAME $TAG" \
-            --notes "Android AAB/APK. Signed + Play internal draft when signing secrets are configured; unsigned fallback otherwise." \
-            --verify-tag || \
+            --notes "Android AAB/APK. Signed + Play internal draft when signing secrets are configured; unsigned fallback otherwise." || \
           gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
 
 # ------------------------------------------------------------------
