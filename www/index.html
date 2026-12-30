@@ -303,14 +303,20 @@ window.__fillablePdfOpenExternal = function (name, b64) {
 
 function renderAllPages() {
   var container = $("pages");
+  // Free old page bitmaps before replacing them (multi-page PDFs otherwise
+  // keep every 2x canvas resident and starve mobile WebView memory).
+  container.querySelectorAll("canvas").forEach(function (c) {
+    c.width = 0; c.height = 0;
+  });
   container.innerHTML = "";
   var chain = Promise.resolve();
+  var renderFactor = state.pdfDoc.numPages > 8 ? 1.25 : 1.5;
   var renderOne = function (pageNum) {
     return state.pdfDoc.getPage(pageNum).then(function (page) {
       var base = page.getViewport({ scale: 1 });
       var targetWidth = Math.min(860, container.clientWidth || 860);
       var scale = targetWidth / base.width;
-      var viewport = page.getViewport({ scale: scale * 2 }); // 2x for sharpness
+      var viewport = page.getViewport({ scale: scale * renderFactor });
       var wrap = document.createElement("div");
       wrap.className = "page-wrap";
       wrap.dataset.baseWidth = String(Math.round(base.width * scale));
@@ -365,14 +371,22 @@ function onOverlayPointerDown(ev) {
   if (ev.target !== overlay) return; // tapped an existing field
   if (ev.pointerType === "touch" && !ev.isPrimary) return; // pinch handled separately
   var startX = ev.clientX, startY = ev.clientY, lastX = ev.clientX, lastY = ev.clientY;
-  var moved = false;
+  var moved = false, panFrame = 0, panDX = 0, panDY = 0;
   function move(e) {
     if (state.pinching) return;
     if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) > 10) moved = true;
-    if (moved) { // drag empty page area = scroll / pan
-      var main = document.querySelector("main");
-      if (main) main.scrollLeft -= (e.clientX - lastX);
-      window.scrollBy(0, -(e.clientY - lastY));
+    if (moved) { // drag empty page area = scroll / pan (one write per frame)
+      panDX += e.clientX - lastX;
+      panDY += e.clientY - lastY;
+      if (!panFrame) {
+        panFrame = requestAnimationFrame(function () {
+          panFrame = 0;
+          var main = document.querySelector("main");
+          if (main) main.scrollLeft -= panDX;
+          window.scrollBy(0, -panDY);
+          panDX = 0; panDY = 0;
+        });
+      }
     }
     lastX = e.clientX; lastY = e.clientY;
   }
@@ -380,6 +394,7 @@ function onOverlayPointerDown(ev) {
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", up);
     window.removeEventListener("pointercancel", up);
+    if (panFrame) { cancelAnimationFrame(panFrame); panFrame = 0; panDX = 0; panDY = 0; }
     if (moved || state.pinching || e.type === "pointercancel") return;
     var now = Date.now();
     if (!state.tool && now - lastTapAt < 350) { // double-tap toggles zoom
@@ -406,29 +421,41 @@ function onOverlayPointerDown(ev) {
   window.addEventListener("pointercancel", up);
 }
 
-/* ---------- zoom: pinch, buttons, double-tap ---------- */
+/* ---------- zoom: pinch, buttons, double-tap ----------
+   Coalesce pinch updates to one DOM write per animation frame; touching every
+   page-wrap on every touchmove caused heavy reflow ("flicker") and stalls. */
+var zoomFrame = 0, zoomPending = null;
 function applyZoom(z, cx, cy) {
   z = Math.min(3, Math.max(1, z));
-  var old = state.zoom || 1;
-  if (Math.abs(z - old) < 0.001 && cx === undefined) { /* still relabel */ }
-  var main = document.querySelector("main");
-  var ratio = z / old;
-  document.querySelectorAll(".page-wrap").forEach(function (wrap) {
-    var baseW = parseFloat(wrap.dataset.baseWidth || "0");
-    if (!baseW) return;
-    var w = Math.round(baseW * z);
-    wrap.style.width = w + "px";
-    wrap.classList.toggle("zoomed", z > 1.01);
-    var canvas = wrap.querySelector("canvas");
-    if (canvas) canvas.style.width = w + "px";
+  zoomPending = { z: z, cx: cx, cy: cy };
+  if (zoomFrame) return;
+  zoomFrame = requestAnimationFrame(function () {
+    zoomFrame = 0;
+    var req = zoomPending; zoomPending = null;
+    if (!req) return;
+    var z = req.z, cx = req.cx, cy = req.cy;
+    var old = state.zoom || 1;
+    var ratio = z / old;
+    var main = document.querySelector("main");
+    document.querySelectorAll(".page-wrap").forEach(function (wrap) {
+      var baseW = parseFloat(wrap.dataset.baseWidth || "0");
+      if (!baseW) return;
+      var w = Math.round(baseW * z);
+      if (wrap.style.width !== w + "px") {
+        wrap.style.width = w + "px";
+        var canvas = wrap.querySelector("canvas");
+        if (canvas) canvas.style.width = w + "px";
+      }
+      wrap.classList.toggle("zoomed", z > 1.01);
+    });
+    state.zoom = z;
+    var pct = $("zoomPct");
+    if (pct) pct.textContent = Math.round(z * 100) + "%";
+    if (cx !== undefined && ratio !== 1) {
+      if (main) main.scrollLeft = (main.scrollLeft + cx) * ratio - cx;
+      window.scrollTo(window.scrollX, (window.scrollY + cy) * ratio - cy);
+    }
   });
-  state.zoom = z;
-  var pct = $("zoomPct");
-  if (pct) pct.textContent = Math.round(z * 100) + "%";
-  if (cx !== undefined && ratio !== 1) {
-    if (main) main.scrollLeft = (main.scrollLeft + cx) * ratio - cx;
-    window.scrollTo(window.scrollX, (window.scrollY + cy) * ratio - cy);
-  }
 }
 function initPinchZoom() {
   var pages = $("pages");
@@ -437,12 +464,18 @@ function initPinchZoom() {
     var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY;
     return Math.sqrt(dx * dx + dy * dy);
   }
+  function endPinch() {
+    pinching = false;
+    state.pinching = false;
+  }
   pages.addEventListener("touchstart", function (ev) {
     if (ev.touches.length === 2) {
       pinching = true; state.pinching = true;
       startDist = dist(ev.touches);
       startZoom = state.zoom;
       ev.preventDefault();
+    } else if (pinching) {
+      endPinch();
     }
   }, { passive: false });
   pages.addEventListener("touchmove", function (ev) {
@@ -451,13 +484,19 @@ function initPinchZoom() {
       var midX = (ev.touches[0].clientX + ev.touches[1].clientX) / 2;
       var midY = (ev.touches[0].clientY + ev.touches[1].clientY) / 2;
       if (startDist > 0) applyZoom(startZoom * dist(ev.touches) / startDist, midX, midY);
+    } else if (ev.touches.length < 2 && pinching) {
+      endPinch();
     }
   }, { passive: false });
   ["touchend", "touchcancel"].forEach(function (name) {
     pages.addEventListener(name, function (ev) {
-      if (ev.touches.length < 2) { pinching = false; setTimeout(function(){ state.pinching = false; }, 50); }
+      if (ev.touches.length < 2) endPinch();
     }, { passive: false });
   });
+  // Safety net: if a gesture is interrupted (call, system swipe, lost pointer),
+  // never leave state.pinching stuck true — that freezes all pointer handling.
+  window.addEventListener("blur", endPinch);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) endPinch(); });
   $("zoomIn").addEventListener("click", function () {
     applyZoom(state.zoom * 1.25, window.innerWidth / 2, window.innerHeight / 2);
   });
@@ -667,6 +706,41 @@ function viewportMapper(transform) {
     angleDeg: Math.atan2(-b / det, d / det) * 180 / Math.PI
   };
 }
+/* pdf-lib StandardFonts use WinAnsi (CP1252): any character outside it
+   (Chinese, Japanese, emoji, etc.) throws 'WinAnsi cannot encode ...'.
+   Render such text to a PNG with the platform's CJK-capable system font and
+   embed that image instead — no multi-MB font file needed. */
+function needsUnicodeFont(text) {
+  for (var i = 0; i < text.length; i++) {
+    var c = text.charCodeAt(i);
+    // WinAnsi covers ASCII + Latin-1 supplement + a few CP1252 extras.
+    if (c > 0xFF || (c >= 0x80 && c <= 0x9F)) return true;
+  }
+  return false;
+}
+function renderTextToPng(text, fontPt, colorHex) {
+  var scale = 4; // raster at 4x for crisp print
+  var fontCss = (fontPt * scale) + 'px -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif';
+  var meas = document.createElement("canvas");
+  var mctx = meas.getContext("2d");
+  mctx.font = fontCss;
+  var tw = Math.ceil(mctx.measureText(text).width);
+  var pad = Math.ceil(fontPt * scale * 0.15);
+  var h = Math.ceil(fontPt * scale * 1.35);
+  var c = document.createElement("canvas");
+  c.width = Math.max(1, tw + pad * 2);
+  c.height = h;
+  var ctx = c.getContext("2d");
+  ctx.font = fontCss;
+  ctx.fillStyle = colorHex;
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText(text, pad, Math.round(fontPt * scale * 1.08));
+  return { dataUrl: c.toDataURL("image/png"), w: c.width / scale, h: h / scale };
+}
+function dataUrlBytes(dataUrl) {
+  var b64 = dataUrl.split(",")[1];
+  return Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); });
+}
 function loadViewports(bytes) {
   return pdfjsLib.getDocument({ data: bytes.slice() }).promise.then(function (jsDoc) {
     var viewports = [];
@@ -709,10 +783,23 @@ function exportPdf() {
           if (field.type === "text" || field.type === "date") {
             if (field.value) {
               var size = Math.min(13, Math.max(8, hv * 0.62));
-              var pt = map(vx0 + 3, vy0 + (hv - size) / 2 + size * 0.8);
-              page.drawText(field.value, {
-                x: pt[0], y: pt[1], size: size, font: font,
-                rotate: angle, color: ink
+              var baselineVy = vy0 + (hv - size) / 2 + size * 0.8;
+              if (!needsUnicodeFont(field.value)) {
+                var pt = map(vx0 + 3, baselineVy);
+                page.drawText(field.value, {
+                  x: pt[0], y: pt[1], size: size, font: font,
+                  rotate: angle, color: ink
+                });
+                return Promise.resolve();
+              }
+              // CJK / Unicode: rasterize with a system CJK font and embed as PNG.
+              var pngText = renderTextToPng(field.value, size, "#0d1a73");
+              var oText = map(vx0 + 3, baselineVy - size * 0.27);
+              return doc.embedPng(dataUrlBytes(pngText.dataUrl)).then(function (img) {
+                page.drawImage(img, {
+                  x: oText[0], y: oText[1],
+                  width: pngText.w, height: pngText.h, rotate: angle
+                });
               });
             }
             return Promise.resolve();
@@ -729,8 +816,7 @@ function exportPdf() {
             return Promise.resolve();
           }
           if (field.type === "signature" && field.value) {
-            var base64 = field.value.split(",")[1];
-            var bytes = Uint8Array.from(atob(base64), function (c) { return c.charCodeAt(0); });
+            var bytes = dataUrlBytes(field.value);
             return doc.embedPng(bytes).then(function (png) {
               var o = map(vx0, vy0 + hv); // viewport bottom-left -> PDF user origin
               page.drawImage(png, {
