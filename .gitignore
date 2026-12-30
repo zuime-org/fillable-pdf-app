@@ -1,3 +1,8 @@
 node_modules/
+.DS_Store
+*.log
+
+# Capacitor native projects are generated in CI (cap add) until
+# signing/store config is committed deliberately.
 android/
 ios/
