@@ -109,6 +109,47 @@ jobs:
               print(f"    logText lines={len(lines)}")
               for l in lines[:60]:
                   print("    ", l[:260])
+
+          # Auto-reported crash metrics (no manual TestFlight feedback needed).
+          print("=== betaCrashMetrics ===")
+          metrics = api(f"/v1/apps/{app_id}/betaCrashMetrics?limit=200")
+          (out / "betaCrashMetrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+          print("betaCrashMetrics data count:", len(metrics.get("data", [])))
+          for m in metrics.get("data", []):
+              print("  metric:", m.get("id"), m.get("attributes"))
+
+          # Per-build diagnostic signatures (LAUNCHES / HANGS / DISK_WRITES).
+          print("=== builds & diagnosticSignatures ===")
+          builds = api(f"/v1/apps/{app_id}/builds?sort=-uploadedDate&limit=25")
+          blist = builds.get("data", [])
+          (out / "builds.json").write_text(json.dumps(builds, indent=2), encoding="utf-8")
+          print("builds:", [(b["id"], b["attributes"].get("version"), b["attributes"].get("uploadedDate")) for b in blist])
+          for b in blist[:12]:
+              bid = b["id"]
+              ver = b["attributes"].get("version")
+              sigs = api(f"/v1/builds/{bid}/diagnosticSignatures?limit=200")
+              (out / f"signatures-build-{bid}.json").write_text(json.dumps(sigs, indent=2), encoding="utf-8")
+              ds = sigs.get("data", [])
+              print(f"--- build {bid} (version {ver}) diagnosticSignatures: {len(ds)}")
+              for s in ds:
+                  a = s.get("attributes", {})
+                  print(f"    type={a.get('diagnosticType')} weight={a.get('weight')} signature={str(a.get('signature'))[:1500]}")
+                  insight = a.get("insight") or {}
+                  if insight:
+                      print(f"    insight: {str(insight)[:800]}")
+                  # Try to fetch the raw diagnostic log for crash/hang signatures
+                  rel = (s.get("relationships") or {}).get("logs") or {}
+                  loglink = ((rel.get("links") or {}).get("related") or "")
+                  if loglink:
+                      path = loglink.split("api.appstoreconnect.apple.com")[-1]
+                      rawlog = api(path)
+                      (out / f"diaglog-{s['id']}.json").write_text(json.dumps(rawlog, indent=2), encoding="utf-8")
+                      for lg in (rawlog.get("data") or [])[:3]:
+                          la = lg.get("attributes") or {}
+                          print(f"      diaglog keys={list(la.keys())}")
+                          for k, v in la.items():
+                              if isinstance(v, str) and len(v) > 40:
+                                  print(f"        {k}: {v[:2000]}")
           PY
 
       - uses: actions/upload-artifact@v4
