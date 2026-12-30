@@ -6,7 +6,7 @@ name: iOS Runner Retry
 # transient capacity gap does not fail the whole iOS run.
 on:
   workflow_run:
-    workflows: ["iOS Build", "iOS Release"]
+    workflows: ["iOS Build", "iOS Release", "iOS Simulator Diagnose"]
     types: [completed]
 
 permissions:
