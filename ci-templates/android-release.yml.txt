@@ -74,6 +74,16 @@ jobs:
       - name: Sync web assets
         run: npx cap sync android
 
+      - name: Add Play Billing permission (if IAP plugin used)
+        run: |
+          if [ -d node_modules/@capgo/native-purchases ]; then
+            grep -q NativePurchases android/app/src/main/assets/capacitor.plugins.json
+            M=android/app/src/main/AndroidManifest.xml
+            grep -q 'com.android.vending.BILLING' "$M" || \
+              perl -pi -e 's{(<uses-permission android:name="android.permission.INTERNET" />)}{$1\n    <uses-permission android:name="com.android.vending.BILLING" />}' "$M"
+            grep BILLING "$M"
+          fi
+
       # Fail loudly if the native ASR plugin did not register;
       # otherwise the app silently falls back to WebView speech
       # recognition, which does not work on device.

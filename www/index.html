@@ -118,11 +118,12 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
     <h3>You've used your 3 free exports</h3>
     <p>Unlock unlimited exports with a single one-time purchase. No subscription, no account.</p>
     <div class="price">
-      <div><b>$14.99</b><span>one-time · unlimited exports</span></div>
+      <div><b id="payPrice">$14.99</b><span>one-time · unlimited exports</span></div>
     </div>
     <div class="row">
       <button type="button" id="payClose">Maybe later</button>
-      <button type="button" id="payUpgrade" class="primary">Unlock for $14.99</button>
+      <button type="button" id="payRestore">Restore purchase</button>
+      <button type="button" id="payUpgrade" class="primary">Unlock</button>
     </div>
   </div>
 </div>
@@ -138,6 +139,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
    Everything runs locally; no upload. */
 var FREE_EXPORTS = 3;
 var QUOTA_KEY = "fillablePdf.exportsUsed";
+var UNLOCK_KEY = "fillablePdf.unlocked";
+var PRODUCT_ID = "com.zuime.fillablepdf.unlock";
 var pdfjsLib = window["pdfjs-dist/build/pdf"];
 if (pdfjsLib) {
   pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -165,9 +168,85 @@ function exportsUsed() {
   var n = parseInt(localStorage.getItem(QUOTA_KEY) || "0", 10);
   return isNaN(n) ? 0 : n;
 }
+function isUnlocked() { return localStorage.getItem(UNLOCK_KEY) === "1"; }
+function setUnlocked(v) {
+  if (v) localStorage.setItem(UNLOCK_KEY, "1");
+  else localStorage.removeItem(UNLOCK_KEY);
+  renderQuota();
+}
 function renderQuota() {
+  if (isUnlocked()) { $("quota").innerHTML = "<b>Unlocked</b> — unlimited exports"; return; }
   var left = Math.max(0, FREE_EXPORTS - exportsUsed());
   $("quota").innerHTML = "Free exports left: <b>" + left + " / " + FREE_EXPORTS + "</b>";
+}
+
+/* ---------- IAP: Play Billing / StoreKit via @capgo/native-purchases ---------- */
+function iapPlugin() {
+  var Cap = window.Capacitor;
+  if (Cap && Cap.isNativePlatform && Cap.isNativePlatform() &&
+      Cap.Plugins && Cap.Plugins.NativePurchases) return Cap.Plugins.NativePurchases;
+  return null;
+}
+function ownsUnlock(purchases) {
+  return (purchases || []).some(function (p) {
+    return p && p.productIdentifier === PRODUCT_ID;
+  });
+}
+function refreshEntitlement() {
+  var iap = iapPlugin();
+  if (!iap) return Promise.resolve(isUnlocked());
+  return iap.getPurchases({ productType: "inapp" }).then(function (res) {
+    var owned = ownsUnlock(res && res.purchases);
+    setUnlocked(owned);
+    return owned;
+  }).catch(function () { return isUnlocked(); });
+}
+function loadPrice() {
+  var iap = iapPlugin();
+  if (!iap) return;
+  iap.getProducts({ productIdentifiers: [PRODUCT_ID], productType: "inapp" })
+    .then(function (res) {
+      var p = res && res.products && res.products[0];
+      if (p && p.priceString) {
+        $("payPrice").textContent = p.priceString;
+        $("payUpgrade").textContent = "Unlock for " + p.priceString;
+      }
+    }).catch(function () {});
+}
+function buyUnlock() {
+  var iap = iapPlugin();
+  if (!iap) { setStatus("Purchases are available in the app from Google Play / App Store.", true); return; }
+  var btn = $("payUpgrade");
+  btn.disabled = true;
+  iap.purchaseProduct({ productIdentifier: PRODUCT_ID, productType: "inapp", isConsumable: false })
+    .then(function () { return refreshEntitlement(); })
+    .then(function (owned) {
+      btn.disabled = false;
+      if (owned) {
+        $("payModal").classList.remove("open");
+        setStatus("Unlocked — unlimited exports. Thank you!");
+      } else {
+        setStatus("Purchase finished but entitlement not confirmed yet — tap Restore purchase.", true);
+      }
+    }).catch(function (err) {
+      btn.disabled = false;
+      var msg = err && err.message ? err.message : String(err);
+      if (/cancel/i.test(msg)) setStatus("Purchase cancelled.");
+      else setStatus("Purchase failed: " + msg, true);
+    });
+}
+function restoreUnlock() {
+  var iap = iapPlugin();
+  if (!iap) { setStatus("Restore is available in the app from Google Play / App Store.", true); return; }
+  iap.restorePurchases().then(function () { return refreshEntitlement(); })
+    .then(function (owned) {
+      if (owned) {
+        $("payModal").classList.remove("open");
+        setStatus("Purchase restored — unlimited exports.");
+      } else setStatus("No previous purchase found for this account.", true);
+    }).catch(function (err) {
+      setStatus("Restore failed: " + (err && err.message ? err.message : err), true);
+    });
 }
 
 /* ---------- open & render ---------- */
@@ -449,7 +528,11 @@ function initSignaturePad() {
 function exportPdf() {
   if (!state.pdfBytes) { setStatus("Open a PDF first.", true); return; }
   if (state.fields.length === 0) { setStatus("Add at least one field before exporting.", true); return; }
-  if (exportsUsed() >= FREE_EXPORTS) { $("payModal").classList.add("open"); return; }
+  if (!isUnlocked() && exportsUsed() >= FREE_EXPORTS) {
+    loadPrice();
+    $("payModal").classList.add("open");
+    return;
+  }
   setStatus("Building your filled PDF …");
   var PDFLib = window.PDFLib;
   PDFLib.PDFDocument.load(state.pdfBytes).then(function (doc) {
@@ -498,10 +581,10 @@ function exportPdf() {
     var outName = state.fileName.replace(/\.pdf$/i, "") + "-filled.pdf";
     return saveExport(outBytes, outName);
   }).then(function (how) {
-    localStorage.setItem(QUOTA_KEY, String(exportsUsed() + 1));
+    if (!isUnlocked()) localStorage.setItem(QUOTA_KEY, String(exportsUsed() + 1));
     renderQuota();
-    setStatus("Done — your filled PDF was " + how + ". " +
-      Math.max(0, FREE_EXPORTS - exportsUsed()) + " free export(s) left.");
+    setStatus("Done — your filled PDF was " + how + "." +
+      (isUnlocked() ? "" : " " + Math.max(0, FREE_EXPORTS - exportsUsed()) + " free export(s) left."));
   }).catch(function (err) {
     setStatus("Export failed: " + (err && err.message ? err.message : err), true);
   });
@@ -577,12 +660,10 @@ function init() {
   $("exportBtn").addEventListener("click", exportPdf);
 
   $("payClose").addEventListener("click", function () { $("payModal").classList.remove("open"); });
-  $("payUpgrade").addEventListener("click", function () {
-    // TODO before paid launch: wire StoreKit / Play Billing product
-    // com.zuime.fillablepdf.unlock ($14.99 non-consumable) here.
-    setStatus("In-app purchase is not available in this build yet.");
-    $("payModal").classList.remove("open");
-  });
+  $("payUpgrade").addEventListener("click", buyUnlock);
+  $("payRestore").addEventListener("click", restoreUnlock);
+  refreshEntitlement();
+  loadPrice();
 
   if (!pdfjsLib || !window.PDFLib) {
     setStatus("Libraries failed to load — please reinstall the app.", true);
