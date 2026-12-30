@@ -180,10 +180,12 @@ jobs:
             CURRENT_PROJECT_VERSION="$RUN_NUMBER" \
             archive
 
-      # `destination=upload` makes -exportArchive upload straight to
-      # App Store Connect / TestFlight. altool is deprecated and had a
-      # key-path mismatch (~/private_keys vs ~/.appstoreconnect/private_keys).
-      - name: Export signed IPA and upload to TestFlight
+      # Export locally first (no `destination=upload`): on GitHub's
+      # macOS runners, -exportArchive with upload often hits
+      # "exportArchive The request timed out" (~60s) talking to Apple,
+      # which fails the whole job even though the signed archive is fine.
+      # Exporting locally is fast and always yields a real .ipa artifact.
+      - name: Export signed IPA
         if: env.APP_STORE_CONNECT_API_KEY != ''
         run: |
           set -euo pipefail
@@ -193,7 +195,6 @@ jobs:
           <plist version="1.0">
           <dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
             <key>teamID</key><string>${APPLE_TEAM_ID}</string>
             <key>signingStyle</key><string>automatic</string>
             <key>uploadSymbols</key><true/>
@@ -211,14 +212,33 @@ jobs:
             -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
             -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
           mkdir -p dist
-          if compgen -G "build/export/*.ipa" > /dev/null; then
-            cp build/export/*.ipa "dist/${APP_SLUG}-${GITHUB_REF_NAME}.ipa"
-          else
-            ditto -c -k --keepParent \
-              "build/${APP_SLUG}-${GITHUB_REF_NAME}.xcarchive" \
-              "dist/${APP_SLUG}-${GITHUB_REF_NAME}-ios-signed.xcarchive.zip"
-          fi
+          cp build/export/*.ipa "dist/${APP_SLUG}-${GITHUB_REF_NAME}.ipa"
           ls -lh dist
+
+      # Upload separately via altool with retries. Apple's upload endpoint
+      # can time out transiently; a failed upload must not lose the signed
+      # .ipa already produced above, so this step is best-effort.
+      - name: Upload to TestFlight (best effort, with retries)
+        if: env.APP_STORE_CONNECT_API_KEY != ''
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          set -uo pipefail
+          IPA="dist/${APP_SLUG}-${GITHUB_REF_NAME}.ipa"
+          for attempt in 1 2 3; do
+            echo "::notice::TestFlight upload attempt $attempt/3"
+            if xcrun altool --upload-app \
+                 -f "$IPA" \
+                 --type ios \
+                 --apiKey "$APP_STORE_CONNECT_KEY_ID" \
+                 --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID" \
+                 --output-format json; then
+              echo "::notice::TestFlight upload succeeded"
+              exit 0
+            fi
+            [ "$attempt" -lt 3 ] && sleep 20
+          done
+          echo "::warning::TestFlight upload failed after 3 attempts; signed .ipa is still uploaded as an artifact."
 
       # Fallback when ASC secrets are absent: unsigned archive,
       # proves Release config compiles. Not installable.
