@@ -64,6 +64,127 @@ main{max-width:900px;margin:0 auto;padding:18px 12px 60px;overflow-x:auto}
 .price b{display:block;font-size:20px}
 .price span{font-size:12px;color:var(--muted)}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+
+/* Refined mobile-first editor UI — presentation only */
+:root{--ink:#172033;--muted:#687386;--line:#e4e9f2;--accent:#2563eb;--accent-dark:#1d4ed8;--bg:#f3f6fb;--ok:#16834a}
+body{color:var(--ink);background:var(--bg)}
+header{padding:12px 16px;gap:10px;box-shadow:0 2px 12px rgba(20,39,74,.05)}
+header h1{font-size:17px;letter-spacing:-.02em}
+header .tag{font-size:12px}
+#quota{padding:7px 10px;border-radius:999px;background:#fff4d8;color:#76520b;font-weight:600;white-space:nowrap}
+#quota b{color:#513800}
+button{min-height:40px;border-radius:12px;transition:background .15s,border-color .15s,transform .15s}
+button:active{transform:scale(.98)}
+button.primary{border-radius:14px;box-shadow:0 3px 9px rgba(37,99,235,.16)}
+#toolbar{gap:9px;padding:12px 16px;box-shadow:0 3px 12px rgba(20,39,74,.04)}
+#toolbar [data-tool]{min-height:44px;padding:10px 14px;font-weight:600}
+#toolbar [data-tool].active{background:#e8f0ff;border-color:#7ba5ff;color:#1555c7}
+#toolbar .hint{line-height:1.45}
+main{max-width:980px;padding:18px 16px 72px}
+#drop{border:1px solid #e0e7f2;border-radius:20px;padding:48px 22px;box-shadow:0 8px 30px rgba(25,48,88,.06)}
+#drop h2{font-size:24px;letter-spacing:-.03em}
+#status{border-radius:10px;line-height:1.45}
+.page-wrap{border-radius:8px;box-shadow:0 5px 24px rgba(22,38,65,.12)}
+.page-wrap canvas{border-radius:8px}
+.page-label{left:12px;top:12px;padding:4px 10px;font-size:11px}
+.field{border:1.5px dashed #6d95d9;background:rgba(37,99,235,.075);border-radius:6px}
+.field.selected{border:2px solid var(--accent);background:rgba(37,99,235,.12);box-shadow:0 0 0 2px rgba(37,99,235,.10)}
+.field input[type=text]{font-size:15px;color:#172b55;padding:2px 7px}
+.field .del{width:22px;height:22px;right:-9px;top:-9px;font-size:12px}
+#zoomPct{font-variant-numeric:tabular-nums;font-weight:600}
+@media(max-width:700px){
+ header{padding:10px 14px;gap:8px;flex-wrap:wrap}
+ header h1{font-size:16px;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ header .tag{display:none}
+ #quota{font-size:11px;padding:6px 9px;margin-left:auto}
+ #openBtn{min-height:42px;padding:9px 13px}
+ #toolbar{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:45;background:rgba(255,255,255,.97);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:0;border-top:1px solid #e4e9f2;border-radius:18px 18px 0 0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -8px 28px rgba(20,39,74,.12);gap:7px}
+ #toolbar [data-tool]{flex:1 1 calc(25% - 7px);min-width:0;padding:9px 4px;font-size:13px;min-height:46px;border-radius:13px}
+ #toolbar .spacer{display:none}
+ #zoomBar{order:5;flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:8px}
+ #zoomBar button{min-width:40px;min-height:38px;padding:6px 10px}
+ #zoomPct{min-width:42px;text-align:center}
+ #clearBtn{order:6;flex:1 1 auto;min-height:38px;padding:7px 10px;font-size:12px}
+ #exportBtn{order:7;flex:1 1 100%;width:100%;min-height:44px}
+ #toolbar .hint{display:none}
+ main{padding:14px 10px calc(170px + env(safe-area-inset-bottom));overflow-x:auto}
+ #drop{padding:38px 18px;border-radius:16px}
+ #drop h2{font-size:21px}
+ .page-wrap{margin-bottom:14px}
+ .field input[type=text]{font-size:14px}
+ #status{font-size:12px;margin:8px 0}
+}
+
+
+/* History controls and keyboard-safe mobile layout */
+#undoBtn:disabled,#redoBtn:disabled{opacity:.38;cursor:not-allowed}
+@media(max-width:700px){
+ #undoBtn,#redoBtn{order:5;flex:1 1 calc(50% - 7px);min-height:38px;padding:7px 8px;font-size:12px}
+ #zoomBar{order:4;flex:1 1 100%;padding:2px 0}
+ #clearBtn{order:6}
+ #exportBtn{order:7}
+ body.keyboard-open #toolbar{display:none!important}
+ body.keyboard-open main{padding-bottom:24px}
+ body.keyboard-open .field.selected{scroll-margin:100px}
+}
+
+
+/* Local draft indicator */
+.draft-status{font-size:12px;color:#16834a;background:#eaf8f0;border:1px solid #c8ecd7;border-radius:999px;padding:6px 10px;white-space:nowrap}
+.draft-status.error{color:#b42318;background:#fff1f0;border-color:#ffd4d0}
+@media(max-width:700px){
+ .draft-status{order:3;flex:0 0 auto;font-size:10px;padding:5px 7px}
+ #quota{order:4}
+ header h1{max-width:36vw}
+}
+
+
+.field-progress{font-size:12px;color:#2459b7;background:#edf3ff;border:1px solid #d8e5ff;border-radius:999px;padding:6px 10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:700px){.field-progress{order:5;font-size:10px;padding:5px 7px}}
+
+
+/* Smart field detection action */
+#detectBtn{border:1px solid #b8cafa;background:#f0f5ff;color:#1e55b8;font-weight:650}
+#detectBtn:disabled{opacity:.55;cursor:wait}
+@media(max-width:700px){
+ #detectBtn{order:2;flex:1 1 calc(50% - 7px);min-height:46px;padding:8px 5px;font-size:12px}
+}
+
+
+#suggestBtn{border:1px solid #c7d7f5;background:#f7faff;color:#274d91;font-weight:650}
+#suggestBtn:disabled{opacity:.55;cursor:wait}
+@media(max-width:700px){#suggestBtn{order:3;flex:1 1 calc(50% - 7px);min-height:44px;padding:8px 5px;font-size:12px}}
+
+
+#visualDetectBtn{border:1px solid #b8dfd0;background:#effaf5;color:#176447;font-weight:650}
+#visualDetectBtn:disabled{opacity:.55;cursor:wait}
+@media(max-width:700px){#visualDetectBtn{order:4;flex:1 1 calc(50% - 7px);min-height:44px;padding:8px 5px;font-size:12px}}
+
+
+#ocrBtn{border:1px solid #c6b7f5;background:#f5f1ff;color:#5b36a6;font-weight:700}
+#ocrBtn:disabled{opacity:.55;cursor:wait}
+@media(max-width:700px){#ocrBtn{order:5;flex:1 1 calc(50% - 7px);min-height:44px;padding:8px 5px;font-size:12px}}
+
+
+.ocr-review-modal{max-width:520px;width:calc(100% - 28px);max-height:82vh;overflow:auto}
+.ocr-review-list{display:flex;flex-direction:column;gap:7px;max-height:48vh;overflow:auto;margin:12px 0}
+.ocr-review-row{display:flex;align-items:center;gap:12px;padding:11px;border:1px solid #dbe3f0;border-radius:10px;background:#f8faff;cursor:pointer}
+.ocr-review-row input{width:20px;height:20px;accent-color:#2563eb;flex:0 0 auto}
+.ocr-review-details{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ocr-review-details strong{font-size:14px;overflow-wrap:anywhere}
+.ocr-review-details small{font-size:12px;color:#64748b}
+.modal-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:14px}
+@media(max-width:600px){.ocr-review-modal{padding:16px}.modal-actions button{flex:1;min-height:44px}}
+
+.field.required-field{border-style:solid;border-color:#d97706}
+.field .required-mark{position:absolute;right:2px;top:-13px;color:#b45309;font-size:18px;font-weight:800;line-height:1;z-index:3;pointer-events:none;text-shadow:0 1px #fff}
+.field.required-missing{border:2px solid #dc2626!important;background:rgba(220,38,38,.12)!important;box-shadow:0 0 0 3px rgba(220,38,38,.14)}
+#toolbar button:disabled{opacity:.42}
+#toolbar button[aria-pressed="true"]{background:#dbeafe;border-color:var(--accent);color:var(--accent-dark)}
+.field.selected{outline:2px solid var(--danger);outline-offset:1px}
+#toolbar button.active{background:#fff7ed;border-color:#d97706;color:#92400e}
+@media(max-width:700px){#toolbar{gap:6px;padding:8px}#toolbar button{min-height:40px;padding:7px 9px;font-size:12px}#toolbar .hint{font-size:11px}}
+.radio-choice{width:100%;height:100%;border:1.5px solid #1d4ed8;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#1d4ed8;font-size:clamp(8px,1.4vw,16px);line-height:1;cursor:pointer;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -71,6 +192,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   <h1>Fillable PDF</h1>
   <span class="tag">Fill &amp; sign print-only PDFs on your phone</span>
   <div class="spacer"></div>
+  <span id="draftStatus" class="draft-status" aria-live="polite">No draft</span>
+  <span id="fieldProgress" class="field-progress" aria-live="polite">0 / 0 filled</span>
   <span id="quota"></span>
   <button id="openBtn" class="primary" type="button">Open PDF</button>
   <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
@@ -80,9 +203,31 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   <button type="button" data-tool="text">＋ Text</button>
   <button type="button" data-tool="date">＋ Date</button>
   <button type="button" data-tool="checkbox">＋ Checkbox</button>
+  <button type="button" data-tool="radio">◉ Radio</button>
   <button type="button" data-tool="signature">✎ Signature</button>
+  <button type="button" id="detectBtn" title="Find existing PDF form controls">✧ Detect fields</button>
+  <button type="button" id="suggestBtn" title="Suggest fields from printed PDF labels">⌕ Suggest fields</button>
+  <button type="button" id="visualDetectBtn" title="Find long blank lines in rendered PDF pages">▤ Find blank lines</button>
+  <button type="button" id="ocrBtn" title="Recognize printed and scanned form labels on this device">⌕ OCR scan</button>
   <div class="spacer"></div>
   <span id="zoomBar"><button type="button" id="zoomOut" aria-label="Zoom out">−</button><span id="zoomPct">100%</span><button type="button" id="zoomIn" aria-label="Zoom in">＋</button></span>
+<button type="button" id="undoBtn" disabled aria-label="Undo">↶ Undo</button>
+  <button type="button" id="redoBtn" disabled aria-label="Redo">↷ Redo</button>
+  <button type="button" id="multiSelectBtn" aria-pressed="false" title="Select multiple fields">☷ Multi-select</button>
+  <button type="button" id="deleteSelectedBtn" disabled title="Delete selected fields">⌫ Delete selected</button>
+  <button type="button" id="alignLeftBtn" disabled title="Align selected fields to the left">⇤ Align left</button>
+  <button type="button" id="alignTopBtn" disabled title="Align selected fields to the top">⇡ Align top</button>
+  <button type="button" id="distributeHBtn" disabled title="Distribute fields evenly horizontally">↔ Equal spacing</button>
+  <button type="button" id="distributeVBtn" disabled title="Distribute fields evenly vertically">↕ Equal spacing</button>
+  <button type="button" id="gridSnapBtn" aria-pressed="false" title="Toggle grid snapping">▦ Grid: off</button>
+  <button type="button" id="nudgeLeftBtn" disabled title="Move selected fields left">←</button>
+  <button type="button" id="nudgeRightBtn" disabled title="Move selected fields right">→</button>
+  <button type="button" id="nudgeUpBtn" disabled title="Move selected fields up">↑</button>
+  <button type="button" id="nudgeDownBtn" disabled title="Move selected fields down">↓</button>
+  <button type="button" id="duplicateFieldBtn" disabled title="Duplicate selected field">▣ Duplicate</button>
+  <button type="button" id="requiredFieldBtn" disabled title="Toggle required on selected field">＊ Required</button>
+  <button type="button" id="shrinkFieldBtn" disabled title="Make selected field narrower">− Width</button>
+  <button type="button" id="growFieldBtn" disabled title="Make selected field wider">＋ Width</button>
   <button type="button" id="clearBtn">Clear fields</button>
   <button type="button" id="exportBtn" class="primary">Export filled PDF</button>
   <div class="hint" id="toolHint">Pick a tool, then tap anywhere on the page to place it. Drag the blue ⋮⋮ handle to move a field. Pinch with two fingers (or ＋/−) to zoom, drag the page to scroll. Tap a field to select it, ✕ deletes it.</div>
@@ -104,6 +249,18 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   <div id="pages"></div>
 </main>
 <footer>Fillable PDF · Files are processed locally on this device · Not a legally binding e-signature service</footer>
+
+<div class="modal-back" id="ocrReviewModal" role="dialog" aria-modal="true" aria-labelledby="ocrReviewTitle">
+  <div class="modal ocr-review-modal">
+    <h3 id="ocrReviewTitle">Review OCR suggestions</h3>
+    <p id="ocrReviewSummary">Choose the fields you want to add. Check each position after applying.</p>
+    <div id="ocrReviewList" class="ocr-review-list"></div>
+    <div class="modal-actions">
+      <button type="button" id="ocrReviewCancel">Cancel</button>
+      <button type="button" id="ocrReviewApply" class="primary">Add selected fields</button>
+    </div>
+  </div>
+</div>
 
 <div class="modal-back" id="sigModal">
   <div class="modal">
@@ -161,7 +318,8 @@ var state = {
   selectedId: null,
   pendingSignatureAt: null,
   zoom: 1,
-  pinching: false
+  pinching: false,
+  draftKey: null
 };
 var nextId = 1;
 
@@ -271,6 +429,8 @@ function openFile(file) {
   }).then(function (doc) {
     state.pdfDoc = doc;
     state.fields = [];
+    state.draftKey = makeDraftKey();
+    undoStack = []; redoStack = []; updateHistoryButtons();
     state.selectedId = null;
     $("drop").style.display = "none";
     $("toolbar").style.display = "flex";
@@ -278,6 +438,7 @@ function openFile(file) {
     state.zoom = 1;
     return renderAllPages();
   }).then(function () {
+    restoreLocalDraft();
     setStatus(state.fileName + " · " + state.pdfDoc.numPages + " page(s). Pick a tool above, then tap the page to place a field.");
   }).catch(function (err) {
     setStatus("Could not open this PDF: " + (err && err.message ? err.message : err), true);
@@ -350,6 +511,7 @@ var DEFAULT_SIZE = {
   text: { w: 0.32, h: 0.032 },
   date: { w: 0.18, h: 0.032 },
   checkbox: { w: 0.035, h: 0.028 },
+  radio: { w: 0.035, h: 0.035 },
   signature: { w: 0.34, h: 0.075 }
 };
 
@@ -521,10 +683,14 @@ function addField(type, page, x, y, value) {
     y: Math.min(Math.max(y - size.h / 2, 0), 1 - size.h),
     w: size.w,
     h: size.h,
-    value: value || ""
+    value: value || "",
+    group: type === "radio" ? "radio-default" : undefined
   };
+  recordUndo();
   state.fields.push(field);
   drawField(field);
+  updateFieldProgress();
+  scheduleDraftSave();
   selectField(field.id);
   var input = fieldEl(field.id) && fieldEl(field.id).querySelector("input");
   if (input) input.focus();
@@ -539,10 +705,21 @@ function drawField(field) {
   var el = document.createElement("div");
   el.className = "field " + field.type + "-field";
   el.dataset.id = String(field.id);
+  el.addEventListener("pointerdown",function(ev){
+    if(state.multiSelectMode){ev.preventDefault();ev.stopPropagation();toggleFieldSelection(field.id);}
+  },true);
   el.style.left = field.x * 100 + "%";
   el.style.top = field.y * 100 + "%";
   el.style.width = field.w * 100 + "%";
   el.style.height = field.h * 100 + "%";
+  if (field.required) {
+    el.classList.add("required-field");
+    var requiredMark=document.createElement("span");
+    requiredMark.className="required-mark";
+    requiredMark.textContent="*";
+    requiredMark.title="Required field";
+    el.appendChild(requiredMark);
+  }
 
   var grip = document.createElement("div");
   grip.className = "grip";
@@ -555,7 +732,8 @@ function drawField(field) {
     input.type = "text";
     input.value = field.value;
     input.placeholder = field.type === "date" ? "MM/DD/YYYY" : "Type here";
-    input.addEventListener("input", function () { field.value = input.value; });
+    input.addEventListener("input", function () { recordUndo(); field.value = input.value; updateFieldProgress(); scheduleDraftSave(); });
+    input.addEventListener("keydown", function (ev) { if (ev.key === "Enter") input.blur(); });
     input.addEventListener("pointerdown", function () { selectField(field.id); });
     el.appendChild(input);
   } else if (field.type === "checkbox") {
@@ -566,10 +744,36 @@ function drawField(field) {
     check.addEventListener("pointerdown", function (ev) {
       ev.stopPropagation();
       selectField(field.id);
+      recordUndo();
       field.value = field.value === "checked" ? "" : "checked";
       check.textContent = field.value === "checked" ? "✕" : "";
+      updateFieldProgress();
+      scheduleDraftSave();
     });
     el.appendChild(check);
+  } else if (field.type === "radio") {
+    var radio=document.createElement("div");
+    radio.className="radio-choice";
+    radio.setAttribute("role","radio");
+    radio.setAttribute("aria-checked",field.value==="selected"?"true":"false");
+    radio.textContent=field.value==="selected"?"●":"";
+    radio.title="Select this option";
+    radio.addEventListener("pointerdown",function(ev){
+      ev.stopPropagation();selectField(field.id);
+      if(field.value==="selected")return;
+      recordUndo();
+      state.fields.forEach(function(other){
+        if(other.type==="radio"&&other.group===field.group){
+          other.value="";
+          var node=fieldEl(other.id);
+          var mark=node&&node.querySelector(".radio-choice");
+          if(mark){mark.textContent="";mark.setAttribute("aria-checked","false");}
+        }
+      });
+      field.value="selected";radio.textContent="●";radio.setAttribute("aria-checked","true");
+      updateFieldProgress();scheduleDraftSave();
+    });
+    el.appendChild(radio);
   } else if (field.type === "signature") {
     var img = document.createElement("img");
     img.className = "sig";
@@ -586,20 +790,161 @@ function drawField(field) {
   del.title = "Delete field";
   del.addEventListener("pointerdown", function (ev) {
     ev.stopPropagation();
+    recordUndo();
     state.fields = state.fields.filter(function (f) { return f.id !== field.id; });
     el.remove();
     if (state.selectedId === field.id) state.selectedId = null;
+    updateFieldProgress();
+    scheduleDraftSave();
   });
   el.appendChild(del);
   overlay.appendChild(el);
   makeDraggable(el, grip, field, overlay);
 }
 
-function selectField(id) {
-  state.selectedId = id;
-  document.querySelectorAll(".field").forEach(function (el) {
-    el.classList.toggle("selected", parseInt(el.dataset.id, 10) === id);
+function updateSelectedFieldControls() {
+  var field=state.fields.find(function(item){return item.id===state.selectedId;});
+  ["duplicateFieldBtn","requiredFieldBtn","shrinkFieldBtn","growFieldBtn"].forEach(function(id){var button=$(id);if(button)button.disabled=!field;});
+  var required=$("requiredFieldBtn");
+  if(required){required.textContent=field&&field.required?"＊ Required: on":"＊ Required";required.classList.toggle("active",!!(field&&field.required));}
+}
+function selectedFieldIds() {
+  if (!Array.isArray(state.selectedIds)) state.selectedIds=[];
+  return state.selectedIds;
+}
+function refreshFieldSelection() {
+  var ids=selectedFieldIds();
+  document.querySelectorAll(".field").forEach(function(el) {
+    el.classList.toggle("selected",ids.indexOf(parseInt(el.dataset.id,10))!==-1);
   });
+  state.selectedId=ids.length?ids[ids.length-1]:null;
+  updateSelectedFieldControls();
+  var del=$("deleteSelectedBtn");
+  if(del) del.disabled=!ids.length;
+  ["alignLeftBtn","alignTopBtn","distributeHBtn","distributeVBtn","nudgeLeftBtn","nudgeRightBtn","nudgeUpBtn","nudgeDownBtn"].forEach(function(id){var button=$(id);if(button)button.disabled=ids.length<2;});
+}
+function selectField(id) {
+  state.selectedIds=id==null?[]:[id];
+  refreshFieldSelection();
+}
+function toggleFieldSelection(id) {
+  var ids=selectedFieldIds(), index=ids.indexOf(id);
+  if(index===-1) ids.push(id); else ids.splice(index,1);
+  refreshFieldSelection();
+  setStatus(ids.length+" field(s) selected.");
+}
+function toggleMultiSelectMode() {
+  state.multiSelectMode=!state.multiSelectMode;
+  var button=$("multiSelectBtn");
+  button.setAttribute("aria-pressed",String(state.multiSelectMode));
+  button.classList.toggle("active",state.multiSelectMode);
+  if(!state.multiSelectMode && selectedFieldIds().length>1) selectField(state.selectedId);
+  setStatus(state.multiSelectMode?"Multi-select enabled. Tap fields to add or remove them from the selection.":"Multi-select disabled.");
+}
+function distributeSelectedFields(axis) {
+  var ids=selectedFieldIds().slice();
+  var fields=state.fields.filter(function(field){return ids.indexOf(field.id)!==-1;});
+  if(fields.length<3)return;
+  fields.sort(function(a,b){return axis==="x"?a.x-b.x:a.y-b.y;});
+  var first=fields[0],last=fields[fields.length-1];
+  var start=axis==="x"?first.x:first.y;
+  var end=axis==="x"?last.x:last.y;
+  var span=(axis==="x"?last.w:last.h);
+  var total=fields.reduce(function(sum,field){return sum+(axis==="x"?field.w:field.h);},0);
+  var gap=(end-start-total)/(fields.length-1);
+  if(gap<0){setStatus("Fields are too large to distribute without overlap.",true);return;}
+  recordUndo();
+  var cursor=start;
+  fields.forEach(function(field,index){
+    if(index===0){cursor=(axis==="x"?field.x+field.w:field.y+field.h);return;}
+    if(index===fields.length-1)return;
+    if(axis==="x"){field.x=cursor+gap;cursor=field.x+field.w;}
+    else{field.y=cursor+gap;cursor=field.y+field.h;}
+  });
+  fields.forEach(function(field){var el=fieldEl(field.id);if(el){el.style.left=field.x*100+"%";el.style.top=field.y*100+"%";}});
+  scheduleDraftSave();
+  setStatus("Distributed "+fields.length+" fields with equal gaps.");
+}
+
+function transformSelectedFields(mode) {
+  var ids=selectedFieldIds().slice();
+  var fields=state.fields.filter(function(field){return ids.indexOf(field.id)!==-1;});
+  if(fields.length<2)return;
+  var minX=Math.min.apply(null,fields.map(function(field){return field.x;}));
+  var minY=Math.min.apply(null,fields.map(function(field){return field.y;}));
+  var maxRight=Math.max.apply(null,fields.map(function(field){return field.x+field.w;}));
+  var maxBottom=Math.max.apply(null,fields.map(function(field){return field.y+field.h;}));
+  var dx=0,dy=0;
+  if(mode==="left-nudge")dx=-0.008; else if(mode==="right-nudge")dx=0.008;
+  else if(mode==="up-nudge")dy=-0.008; else if(mode==="down-nudge")dy=0.008;
+  dx=Math.max(-minX,Math.min(1-maxRight,dx));
+  dy=Math.max(-minY,Math.min(1-maxBottom,dy));
+  var alignLeft=mode==="left", alignTop=mode==="top";
+  if(!alignLeft&&!alignTop&&Math.abs(dx)<0.0001&&Math.abs(dy)<0.0001)return;
+  if(alignLeft&&fields.every(function(field){return Math.abs(field.x-minX)<0.0001;}))return;
+  if(alignTop&&fields.every(function(field){return Math.abs(field.y-minY)<0.0001;}))return;
+  recordUndo();
+  fields.forEach(function(field){
+    if(alignLeft)field.x=minX; else field.x+=dx;
+    if(alignTop)field.y=minY; else field.y+=dy;
+    var el=fieldEl(field.id);
+    if(el){el.style.left=field.x*100+"%";el.style.top=field.y*100+"%";}
+  });
+  scheduleDraftSave();
+  setStatus(alignLeft?"Aligned "+fields.length+" fields to a common left edge.":alignTop?"Aligned "+fields.length+" fields to a common top edge.":"Moved "+fields.length+" selected fields.");
+}
+function deleteSelectedFields() {
+  var ids=selectedFieldIds().slice();
+  if(!ids.length)return;
+  recordUndo();
+  state.fields=state.fields.filter(function(field){return ids.indexOf(field.id)===-1;});
+  ids.forEach(function(id){var el=fieldEl(id);if(el)el.remove();});
+  state.selectedIds=[];
+  refreshFieldSelection();
+  updateFieldProgress();
+  scheduleDraftSave();
+  setStatus("Deleted "+ids.length+" selected field(s).");
+}
+
+function duplicateSelectedField() {
+  var source=state.fields.find(function(field){return field.id===state.selectedId;});
+  if(!source)return;
+  recordUndo();
+  var copy=Object.assign({},source,{id:nextId++});
+  copy.x=Math.min(1-copy.w,Math.max(0,source.x+Math.min(0.025,1-source.x-source.w)));
+  copy.y=Math.min(1-copy.h,Math.max(0,source.y+Math.min(0.025,1-source.y-source.h)));
+  state.fields.push(copy);
+  drawField(copy);
+  selectField(copy.id);
+  updateFieldProgress();
+  scheduleDraftSave();
+  setStatus("Field duplicated. Drag it into position and edit its value.");
+}
+function toggleSelectedRequired() {
+  var field=state.fields.find(function(item){return item.id===state.selectedId;});
+  if(!field)return;
+  recordUndo();
+  field.required=!field.required;
+  var selectedId=field.id;
+  redrawFields();
+  selectField(selectedId);
+  scheduleDraftSave();
+  setStatus(field.required?"Selected field marked as required.":"Required flag removed from selected field.");
+}
+function resizeSelectedField(direction) {
+  var field=state.fields.find(function(item){return item.id===state.selectedId;});
+  if(!field)return;
+  var delta=direction*0.025;
+  var nextW=Math.max(0.035,Math.min(0.95,field.w+delta));
+  if(Math.abs(nextW-field.w)<0.001)return;
+  recordUndo();
+  var center=field.x+field.w/2;
+  field.w=nextW;
+  field.x=Math.max(0,Math.min(1-field.w,center-field.w/2));
+  var el=fieldEl(field.id);
+  if(el){el.style.left=field.x*100+"%";el.style.width=field.w*100+"%";}
+  scheduleDraftSave();
+  setStatus("Selected field width adjusted.");
 }
 
 function makeDraggable(el, handle, field, overlay) {
@@ -610,14 +955,18 @@ function makeDraggable(el, handle, field, overlay) {
     var input = el.querySelector("input");
     if (input) input.blur();
     try { handle.setPointerCapture(ev.pointerId); } catch (e) {}
+    recordUndo();
     var rect = overlay.getBoundingClientRect();
     var startX = ev.clientX, startY = ev.clientY;
     var origX = field.x, origY = field.y;
     function move(e) {
       if (state.pinching) return;
       e.preventDefault();
-      field.x = Math.min(Math.max(origX + (e.clientX - startX) / rect.width, 0), 1 - field.w);
-      field.y = Math.min(Math.max(origY + (e.clientY - startY) / rect.height, 0), 1 - field.h);
+      var nextX=origX+(e.clientX-startX)/rect.width;
+      var nextY=origY+(e.clientY-startY)/rect.height;
+      if(state.gridSnap){nextX=Math.round(nextX*100)/100;nextY=Math.round(nextY*100)/100;}
+      field.x=Math.min(Math.max(nextX,0),1-field.w);
+      field.y=Math.min(Math.max(nextY,0),1-field.h);
       el.style.left = field.x * 100 + "%";
       el.style.top = field.y * 100 + "%";
     }
@@ -625,11 +974,583 @@ function makeDraggable(el, handle, field, overlay) {
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", up);
       handle.removeEventListener("pointercancel", up);
+      scheduleDraftSave();
     }
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", up);
     handle.addEventListener("pointercancel", up);
   });
+}
+
+
+/* ---------- field history: undo / redo ---------- */
+var undoStack = [], redoStack = [];
+function cloneFields(list) {
+  return list.map(function (f) {
+    return { id:f.id, page:f.page, type:f.type, x:f.x, y:f.y, w:f.w, h:f.h, value:f.value, required:!!f.required, group:f.group };
+  });
+}
+function recordUndo() {
+  undoStack.push(cloneFields(state.fields));
+  if (undoStack.length > 60) undoStack.shift();
+  redoStack = [];
+  updateHistoryButtons();
+}
+function updateHistoryButtons() {
+  var u=$("undoBtn"), r=$("redoBtn");
+  if (u) u.disabled = undoStack.length === 0;
+  if (r) r.disabled = redoStack.length === 0;
+}
+function redrawFields() {
+  document.querySelectorAll(".field").forEach(function(el){el.remove();});
+  state.fields.forEach(drawField);
+  selectField(state.selectedId);
+}
+function undoFields() {
+  if (!undoStack.length) return;
+  redoStack.push(cloneFields(state.fields));
+  state.fields = undoStack.pop();
+  state.selectedId = null;
+  redrawFields();
+  updateHistoryButtons();
+  updateFieldProgress();
+  scheduleDraftSave();
+  setStatus("Last change undone.");
+}
+function redoFields() {
+  if (!redoStack.length) return;
+  undoStack.push(cloneFields(state.fields));
+  state.fields = redoStack.pop();
+  state.selectedId = null;
+  redrawFields();
+  updateHistoryButtons();
+  updateFieldProgress();
+  scheduleDraftSave();
+  setStatus("Change restored.");
+}
+
+
+/* ---------- local draft recovery ---------- */
+var draftSaveTimer = null;
+function makeDraftKey() {
+  return "fillable_pdf_draft_v1:" + encodeURIComponent(state.fileName) + ":" + (state.pdfBytes ? state.pdfBytes.length : 0);
+}
+function setDraftStatus(message, isError) {
+  var el = $("draftStatus");
+  if (!el) return;
+  el.textContent = message;
+  el.classList.toggle("error", !!isError);
+}
+
+function updateFieldProgress() {
+  var total = state.fields.length;
+  var filled = state.fields.filter(function (field) {
+    if (field.type === "checkbox") return field.value === "checked";
+    if (field.type === "radio") return field.value === "selected";
+    return typeof field.value === "string" && field.value.trim().length > 0;
+  }).length;
+  var el = $("fieldProgress");
+  if (el) el.textContent = filled + " / " + total + " filled";
+}
+
+function scheduleDraftSave() {
+  if (!state.pdfDoc || !state.pdfBytes) return;
+  updateFieldProgress();
+  setDraftStatus("Saving…");
+  if (draftSaveTimer) clearTimeout(draftSaveTimer);
+  draftSaveTimer = setTimeout(function () {
+    try {
+      var payload = {
+        version: 1,
+        fileName: state.fileName,
+        byteLength: state.pdfBytes.length,
+        savedAt: Date.now(),
+        fields: cloneFields(state.fields)
+      };
+      localStorage.setItem(state.draftKey || makeDraftKey(), JSON.stringify(payload));
+      setDraftStatus("Draft saved");
+    } catch (err) {
+      setDraftStatus("Draft not saved", true);
+      setStatus("Could not save the local draft. Your browser storage may be full.", true);
+    }
+  }, 450);
+}
+function restoreLocalDraft() {
+  state.draftKey = makeDraftKey();
+  try {
+    var raw = localStorage.getItem(state.draftKey);
+    if (!raw) { setDraftStatus("No saved draft"); return false; }
+    var draft = JSON.parse(raw);
+    if (!draft || draft.version !== 1 || draft.byteLength !== state.pdfBytes.length ||
+        !Array.isArray(draft.fields) || draft.fields.length > 5000) {
+      setDraftStatus("No compatible draft");
+      return false;
+    }
+    var allowed = {text:true,date:true,checkbox:true,signature:true};
+    var restored = [];
+    var maxId = 0;
+    draft.fields.forEach(function (field) {
+      if (!field || !allowed[field.type] || !Number.isInteger(field.page) ||
+          field.page < 1 || field.page > state.pdfDoc.numPages ||
+          typeof field.x !== "number" || typeof field.y !== "number" ||
+          typeof field.w !== "number" || typeof field.h !== "number" ||
+          !isFinite(field.x) || !isFinite(field.y) || !isFinite(field.w) || !isFinite(field.h) ||
+          field.x < 0 || field.y < 0 || field.w <= 0 || field.h <= 0 ||
+          field.x + field.w > 1.001 || field.y + field.h > 1.001 ||
+          typeof field.value !== "string") return;
+      var id = Number(field.id);
+      if (!Number.isInteger(id) || id < 1) id = maxId + 1;
+      maxId = Math.max(maxId, id);
+      restored.push({id:id,page:field.page,type:field.type,x:field.x,y:field.y,w:field.w,h:field.h,value:field.value,required:field.required===true,group:field.group});
+    });
+    state.fields = restored;
+    nextId = maxId + 1;
+    state.fields.forEach(drawField);
+    selectField(null);
+    updateFieldProgress();
+    setDraftStatus("Draft restored");
+    setStatus("Restored " + restored.length + " field(s) from this device.");
+    return true;
+  } catch (err) {
+    setDraftStatus("Draft unavailable", true);
+    return false;
+  }
+}
+
+
+/* ---------- detect existing AcroForm widgets ---------- */
+function detectPdfFields() {
+  if (!state.pdfDoc) {
+    setStatus("Open a PDF first.", true);
+    return;
+  }
+  var button = $("detectBtn");
+  if (button) button.disabled = true;
+  setStatus("Scanning PDF form controls…");
+  var found = [];
+  var chain = Promise.resolve();
+  for (var pageNum = 1; pageNum <= state.pdfDoc.numPages; pageNum++) {
+    (function (n) {
+      chain = chain.then(function () {
+        return state.pdfDoc.getPage(n).then(function (page) {
+          var viewport = page.getViewport({ scale: 1 });
+          return page.getAnnotations({ intent: "display" }).then(function (annotations) {
+            (annotations || []).forEach(function (annotation) {
+              if (!annotation || annotation.subtype !== "Widget" || !Array.isArray(annotation.rect)) return;
+              var kind = annotation.fieldType;
+              var type;
+              if (kind === "Tx" || kind === "Ch") type = "text";
+              else if (kind === "Btn") {
+                // Ignore push buttons; checkboxes and radio buttons can be overlaid.
+                var flags = Number(annotation.fieldFlags || 0);
+                if (flags & 65536) return;
+                type = "checkbox";
+              } else return;
+              var rect = viewport.convertToViewportRectangle(annotation.rect);
+              var left = Math.max(0, Math.min(rect[0], rect[2]));
+              var right = Math.min(viewport.width, Math.max(rect[0], rect[2]));
+              var top = Math.max(0, Math.min(rect[1], rect[3]));
+              var bottom = Math.min(viewport.height, Math.max(rect[1], rect[3]));
+              var width = right - left, height = bottom - top;
+              if (width < 3 || height < 3) return;
+              var value = annotation.fieldValue;
+              if (Array.isArray(value)) value = value.join(", ");
+              if (typeof value !== "string") value = value == null ? "" : String(value);
+              found.push({
+                page:n, type:type,
+                x:left / viewport.width, y:top / viewport.height,
+                w:width / viewport.width, h:height / viewport.height,
+                value:type === "checkbox" ? (value && value !== "Off" ? "checked" : "") : value,
+                required:!!(Number(annotation.fieldFlags || 0) & 2)
+              });
+            });
+          });
+        });
+      });
+    })(pageNum);
+  }
+  chain.then(function () {
+    var added = [];
+    found.forEach(function (candidate) {
+      var duplicate = state.fields.some(function (current) {
+        return current.page === candidate.page && current.type === candidate.type &&
+          Math.abs(current.x - candidate.x) < 0.006 &&
+          Math.abs(current.y - candidate.y) < 0.006 &&
+          Math.abs(current.w - candidate.w) < 0.012 &&
+          Math.abs(current.h - candidate.h) < 0.012;
+      });
+      if (!duplicate) added.push(candidate);
+    });
+    if (added.length) {
+      recordUndo();
+      added.forEach(function (candidate) {
+        candidate.id = nextId++;
+        state.fields.push(candidate);
+        drawField(candidate);
+      });
+      updateFieldProgress();
+      scheduleDraftSave();
+    }
+    setStatus(found.length
+      ? "Found " + found.length + " PDF form control(s); added " + added.length + " new field(s). Review the positions before exporting."
+      : "No embedded PDF form controls found. This PDF may be a scanned or print-only form; use Text, Date and Check to place fields manually.");
+  }).catch(function (err) {
+    setStatus("Could not scan PDF form controls: " + (err && err.message ? err.message : err), true);
+  }).then(function () {
+    if (button) button.disabled = false;
+  });
+}
+
+
+/* ---------- suggest fields from selectable PDF text labels ----------
+   This is a text-layout heuristic, not OCR. It can find labels in digitally
+   generated PDFs but cannot read image-only/scanned pages. Review suggestions. */
+function suggestPrintedFields() {
+  if (!state.pdfDoc) { setStatus("Open a PDF first.", true); return; }
+  var button = $("suggestBtn");
+  if (button) button.disabled = true;
+  setStatus("Looking for printed form labels…");
+  var suggestions = [];
+  var labelPattern = /^(?:first\s+name|last\s+name|full\s+name|name|date\s+of\s+birth|date|dob|age|school|address|city|state|zip(?:\s+code)?|postal\s+code|phone|mobile(?:\s+phone)?|email(?:\s+address)?|parent(?:\s*\/\s*guardian)?|emergency\s+contact|allergies|medication|company|title|signature)\s*:?$/i;
+  var chain = Promise.resolve();
+  for (var pageNum = 1; pageNum <= state.pdfDoc.numPages; pageNum++) {
+    (function(n) {
+      chain = chain.then(function() {
+        return state.pdfDoc.getPage(n).then(function(page) {
+          var viewport = page.getViewport({scale:1});
+          return page.getTextContent().then(function(content) {
+            (content.items || []).forEach(function(item) {
+              if (!item || typeof item.str !== "string" || !item.str.trim()) return;
+              var label = item.str.trim().replace(/\s+/g," ");
+              if (label.length > 42 || !labelPattern.test(label)) return;
+              var tx = item.transform || [];
+              if (tx.length < 6) return;
+              var point = viewport.convertToViewportPoint(tx[4],tx[5]);
+              var fontHeight = Math.max(9,Math.min(30,Math.abs(tx[3] || tx[0] || 12)));
+              var labelWidth = Math.max(8,Math.min(viewport.width * 0.65,Math.abs(item.width || label.length * fontHeight * 0.48)));
+              var left = point[0] + labelWidth + 7;
+              var top = point[1] - fontHeight * 1.08;
+              var height = Math.max(16,fontHeight * 1.35);
+              var width = Math.min(viewport.width * 0.34, viewport.width - left - 12);
+              if (width < 48 || top < 0 || top + height > viewport.height) return;
+              suggestions.push({page:n,type:/^date|dob|date of birth/i.test(label)?"date":"text",
+                x:left/viewport.width,y:top/viewport.height,w:width/viewport.width,h:height/viewport.height,value:""});
+            });
+          });
+        });
+      });
+    })(pageNum);
+  }
+  chain.then(function() {
+    var added=[];
+    suggestions.forEach(function(candidate) {
+      var duplicate=state.fields.some(function(current) {
+        return current.page===candidate.page &&
+          Math.abs(current.x-candidate.x)<0.025 &&
+          Math.abs(current.y-candidate.y)<0.018;
+      }) || added.some(function(current) {
+        return current.page===candidate.page &&
+          Math.abs(current.x-candidate.x)<0.025 &&
+          Math.abs(current.y-candidate.y)<0.018;
+      });
+      if (!duplicate) added.push(candidate);
+    });
+    if (added.length) {
+      recordUndo();
+      added.forEach(function(candidate) {
+        candidate.id=nextId++;
+        state.fields.push(candidate);
+        drawField(candidate);
+      });
+      updateFieldProgress();
+      scheduleDraftSave();
+    }
+    setStatus(added.length
+      ? "Suggested " + added.length + " field(s) beside printed labels. These are heuristic suggestions—review and reposition them before export."
+      : "No supported printed labels found. This works with selectable PDF text, not scanned/image-only pages; use manual fields or OCR in a future version.");
+  }).catch(function(err) {
+    setStatus("Could not suggest fields: " + (err && err.message ? err.message : err),true);
+  }).then(function(){ if(button) button.disabled=false; });
+}
+
+
+/* ---------- offline visual blank-line suggestions ----------
+   Uses the already-rendered PDF canvas. This is a conservative geometric
+   heuristic (not OCR): it finds long, thin horizontal rules and proposes
+   editable fields immediately above them. Every result needs user review. */
+function detectPrintedLines() {
+  if (!state.pdfDoc) { setStatus("Open a PDF first.", true); return; }
+  var button = $("visualDetectBtn");
+  if (button) button.disabled = true;
+  setStatus("Scanning page images for long blank lines…");
+  var candidates = [];
+  try {
+    document.querySelectorAll(".page-wrap").forEach(function(wrap) {
+      var canvas = wrap.querySelector("canvas");
+      var overlay = wrap.querySelector(".overlay");
+      if (!canvas || !overlay || !canvas.width || !canvas.height) return;
+      var ctx = canvas.getContext("2d", {willReadFrequently:true});
+      var image = ctx.getImageData(0,0,canvas.width,canvas.height);
+      var data = image.data, width = canvas.width, height = canvas.height;
+      var rowStep = Math.max(1,Math.floor(height/1100));
+      var xStep = Math.max(1,Math.floor(width/1000));
+      var active = [];
+      for (var y= Math.floor(height*0.035); y<height*0.97; y+=rowStep) {
+        var runs=[], start=-1, last=-1;
+        for (var x= Math.floor(width*0.035); x<width*0.97; x+=xStep) {
+          var p=(y*width+x)*4;
+          var dark=data[p]<105 && data[p+1]<105 && data[p+2]<105 && data[p+3]>180;
+          if (dark) {
+            if (start<0) start=x;
+            last=x;
+          } else if (start>=0) {
+            if (last-start>=width*0.16) runs.push({x1:start,x2:last,y:y});
+            start=-1; last=-1;
+          }
+        }
+        if (start>=0 && last-start>=width*0.16) runs.push({x1:start,x2:last,y:y});
+        runs.forEach(function(run) {
+          var match=null;
+          for (var j=active.length-1;j>=0;j--) {
+            var old=active[j];
+            if (y-old.y>rowStep*4) { active.splice(j,1); continue; }
+            var overlap=Math.min(old.x2,run.x2)-Math.max(old.x1,run.x1);
+            if (overlap>Math.min(old.x2-old.x1,run.x2-run.x1)*0.65) { match=old; break; }
+          }
+          if (match) {
+            match.x1=Math.min(match.x1,run.x1);
+            match.x2=Math.max(match.x2,run.x2);
+            match.y= Math.round((match.y+run.y)/2);
+            match.thickness++;
+          } else active.push({x1:run.x1,x2:run.x2,y:y,thickness:1});
+        });
+      }
+      var pageNum=parseInt(overlay.dataset.page,10);
+      active.forEach(function(line) {
+        var lineWidth=line.x2-line.x1;
+        if (lineWidth<width*0.18 || line.thickness>5) return;
+        var x=line.x1/width, w=lineWidth/width;
+        var h=0.028;
+        var y=line.y/height-h*1.25;
+        if (y<0.01 || x+w>0.985) return;
+        candidates.push({page:pageNum,type:"text",x:x,y:y,w:Math.min(w,0.92-x),h:h,value:""});
+      });
+    });
+  } catch (err) {
+    setStatus("Visual scan is unavailable for this PDF: " + (err && err.message ? err.message : err),true);
+    if (button) button.disabled=false;
+    return;
+  }
+  var added=[];
+  candidates.forEach(function(candidate) {
+    var duplicate=state.fields.some(function(current) {
+      return current.page===candidate.page &&
+        Math.abs(current.x-candidate.x)<0.035 &&
+        Math.abs(current.y-candidate.y)<0.025;
+    }) || added.some(function(current) {
+      return current.page===candidate.page &&
+        Math.abs(current.x-candidate.x)<0.035 &&
+        Math.abs(current.y-candidate.y)<0.025;
+    });
+    if (!duplicate && added.length<120) added.push(candidate);
+  });
+  if (added.length) {
+    recordUndo();
+    added.forEach(function(candidate) {
+      candidate.id=nextId++;
+      state.fields.push(candidate);
+      drawField(candidate);
+    });
+    updateFieldProgress();
+    scheduleDraftSave();
+  }
+  setStatus(added.length
+    ? "Found " + added.length + " possible blank-line field(s). Lines and table borders can also be detected—review, move or delete suggestions before export."
+    : "No long blank lines detected. This offline scan does not read text or recognize scanned form labels; try Suggest fields or place fields manually.");
+  if (button) button.disabled=false;
+}
+
+
+/* ---------- local OCR for scanned/print-only PDFs ----------
+   Tesseract.js and language data are loaded on demand. PDF pixels are
+   processed in this WebView; no document is uploaded to an OCR API. */
+var ocrWorkerPromise = null;
+function loadOcrEngine() {
+  if (window.Tesseract && window.Tesseract.createWorker) return Promise.resolve(window.Tesseract);
+  if (window.__fillableOcrScriptPromise) return window.__fillableOcrScriptPromise;
+  window.__fillableOcrScriptPromise = new Promise(function(resolve,reject) {
+    var script=document.createElement("script");
+    script.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    script.async=true;
+    script.onload=function() {
+      if (window.Tesseract && window.Tesseract.createWorker) resolve(window.Tesseract);
+      else reject(new Error("OCR library loaded but its API was not found."));
+    };
+    script.onerror=function(){reject(new Error("Could not download the OCR engine. Check your internet connection and try again."));};
+    document.head.appendChild(script);
+  });
+  return window.__fillableOcrScriptPromise;
+}
+function getOcrWorker() {
+  if (ocrWorkerPromise) return ocrWorkerPromise;
+  ocrWorkerPromise=loadOcrEngine().then(function(Tesseract) {
+    return Tesseract.createWorker("eng+chi_sim", 1, {
+      logger:function(message) {
+        if (!message || !message.status) return;
+        var pct=typeof message.progress==="number" ? " "+Math.round(message.progress*100)+"%" : "";
+        setStatus("Preparing OCR engine: "+message.status+pct+" (first use may take a while)…");
+      }
+    });
+  }).catch(function(err){ocrWorkerPromise=null;throw err;});
+  return ocrWorkerPromise;
+}
+function runOcrDetection() {
+  if (!state.pdfDoc) { setStatus("Open a PDF first.",true); return; }
+  var button=$("ocrBtn");
+  if (button) button.disabled=true;
+  setStatus("Preparing on-device OCR. The first run downloads the recognition engine and language data…");
+  getOcrWorker().then(function(worker) {
+    var wraps=Array.prototype.slice.call(document.querySelectorAll(".page-wrap"));
+    var candidates=[];
+    var lowConfidenceCount=0;
+    var chain=Promise.resolve();
+    wraps.forEach(function(wrap,index) {
+      chain=chain.then(function() {
+        var canvas=wrap.querySelector("canvas");
+        var overlay=wrap.querySelector(".overlay");
+        if (!canvas || !overlay) return;
+        setStatus("OCR scanning page "+(index+1)+" of "+wraps.length+"…");
+        return worker.recognize(canvas).then(function(result) {
+          var words=(result && result.data && result.data.words) || [];
+          var lines=[];
+          words.forEach(function(word) {
+            if (!word || !word.text || !word.bbox) return;
+            var text=String(word.text).trim();
+            if (!text) return;
+            var box=word.bbox;
+            var cy=(box.y0+box.y1)/2;
+            var line=null;
+            for (var i=lines.length-1;i>=0;i--) {
+              if (Math.abs(lines[i].cy-cy)<Math.max(12,(box.y1-box.y0)*0.65)) {line=lines[i];break;}
+            }
+            if (!line) {line={cy:cy,words:[]};lines.push(line);}
+            line.words.push(word);
+          });
+          var pageNum=parseInt(overlay.dataset.page,10);
+          lines.forEach(function(line) {
+            line.words.sort(function(a,b){return a.bbox.x0-b.bbox.x0;});
+            var text=line.words.map(function(w){return w.text;}).join(" ").replace(/[：:＊*]/g," ").replace(/\s+/g," ").trim();
+            var compact=text.toLowerCase();
+            var isDate=/\b(date of birth|date|dob)\b|出生日期|日期/.test(compact);
+            var isLabel=/\b(first name|last name|full name|name|date of birth|date|dob|age|school|address|city|state|zip code|postal code|phone|mobile|email address|email|parent|guardian|emergency contact|allergies|medication|company|title|signature)\b|姓名|名字|出生日期|日期|年龄|学校|地址|电话|手机|邮箱|紧急联系人|过敏|药物/.test(compact);
+            if (!isLabel) return;
+            var confidence=line.words.reduce(function(sum,word){return sum+(Number(word.confidence)||0);},0)/Math.max(1,line.words.length);
+            // Avoid auto-placing fields from very uncertain OCR output.
+            if (confidence < 55) { lowConfidenceCount++; return; }
+            var last=line.words[line.words.length-1].bbox;
+            var first=line.words[0].bbox;
+            var pageW=canvas.width,pageH=canvas.height;
+            var x=Math.max(0,first.x0/pageW);
+            var y=Math.min(0.94,(Math.max.apply(null,line.words.map(function(w){return w.bbox.y1;}))+4)/pageH);
+            var w=Math.min(0.88-x,Math.max(0.18,(pageW-last.x1-12)/pageW));
+            var h=Math.max(0.022,Math.min(0.05,((last.y1-last.y0)*1.65)/pageH));
+            if (w<0.12 || y+h>0.99) return;
+            candidates.push({page:pageNum,type:isDate?"date":"text",x:x,y:y,w:w,h:h,value:"",label:text,ocrConfidence:Math.round(confidence)});
+          });
+        });
+      });
+    });
+    return chain.then(function() {
+      var added=[];
+      candidates.forEach(function(candidate) {
+        var duplicate=state.fields.some(function(current) {
+          return current.page===candidate.page && Math.abs(current.x-candidate.x)<0.035 &&
+            Math.abs(current.y-candidate.y)<0.03;
+        }) || added.some(function(current) {
+          return current.page===candidate.page && Math.abs(current.x-candidate.x)<0.035 &&
+            Math.abs(current.y-candidate.y)<0.03;
+        });
+        if (!duplicate && added.length<100) added.push(candidate);
+      });
+      if (added.length) {
+        openOcrReview(added,lowConfidenceCount);
+        setStatus("OCR found "+added.length+" suggestions. Review and select fields before adding them.");
+      } else {
+        setStatus("OCR found no reliable supported labels. Skipped "+lowConfidenceCount+" low-confidence label(s). Try a clearer scan or use Find blank lines/manual fields.");
+      }
+    });
+  }).catch(function(err) {
+    setStatus("OCR could not run: "+(err && err.message ? err.message : err),true);
+  }).then(function() {
+    if (button) button.disabled=false;
+  });
+}
+
+
+/* ---------- staged OCR review ---------- */
+var pendingOcrCandidates = [];
+function openOcrReview(candidates, skippedCount) {
+  pendingOcrCandidates = candidates.slice();
+  var list=$("ocrReviewList");
+  list.textContent="";
+  $("ocrReviewSummary").textContent=candidates.length+" suggestions found. "+skippedCount+" low-confidence labels skipped. Select only the fields you want to add.";
+  candidates.forEach(function(candidate,index) {
+    var row=document.createElement("label");
+    row.className="ocr-review-row";
+    var check=document.createElement("input");
+    check.type="checkbox";
+    check.checked=true;
+    check.dataset.index=String(index);
+    var details=document.createElement("span");
+    details.className="ocr-review-details";
+    var title=document.createElement("strong");
+    title.textContent=candidate.label || (candidate.type==="date"?"Date field":"Text field");
+    var meta=document.createElement("small");
+    meta.textContent="Page "+candidate.page+" · "+candidate.type+" · "+candidate.ocrConfidence+"% confidence";
+    details.appendChild(title);
+    details.appendChild(meta);
+    row.appendChild(check);
+    row.appendChild(details);
+    list.appendChild(row);
+  });
+  $("ocrReviewModal").classList.add("open");
+}
+function closeOcrReview() {
+  $("ocrReviewModal").classList.remove("open");
+  pendingOcrCandidates=[];
+}
+function applySelectedOcr() {
+  var selected=[];
+  $("ocrReviewList").querySelectorAll('input[type="checkbox"]:checked').forEach(function(input) {
+    var candidate=pendingOcrCandidates[Number(input.dataset.index)];
+    if(candidate) selected.push(candidate);
+  });
+  var added=[];
+  selected.forEach(function(candidate) {
+    var duplicate=state.fields.some(function(current) {
+      return current.page===candidate.page && Math.abs(current.x-candidate.x)<0.035 &&
+        Math.abs(current.y-candidate.y)<0.03;
+    }) || added.some(function(current) {
+      return current.page===candidate.page && Math.abs(current.x-candidate.x)<0.035 &&
+        Math.abs(current.y-candidate.y)<0.03;
+    });
+    if(!duplicate && added.length<100) added.push(candidate);
+  });
+  if(added.length) {
+    recordUndo();
+    added.forEach(function(candidate) {
+      var field=Object.assign({},candidate);
+      delete field.label;
+      delete field.ocrConfidence;
+      field.id=nextId++;
+      state.fields.push(field);
+      drawField(field);
+    });
+    updateFieldProgress();
+    scheduleDraftSave();
+  }
+  closeOcrReview();
+  setStatus(added.length ? "Added "+added.length+" reviewed OCR field(s). Check positions before export." : "No OCR fields were added.");
 }
 
 /* ---------- signature pad ---------- */
@@ -758,9 +1679,34 @@ function loadViewports(bytes) {
     return chain.then(function () { return viewports; });
   });
 }
+function validateRequiredFields() {
+  var missing=state.fields.filter(function(field) {
+    if (!field.required) return false;
+    if (field.type==="checkbox") return field.value!=="checked";
+    if (field.type==="radio") return field.value!=="selected";
+    return typeof field.value!=="string" || !field.value.trim();
+  });
+  document.querySelectorAll(".field.required-missing").forEach(function(el){el.classList.remove("required-missing");});
+  if (!missing.length) return true;
+  missing.forEach(function(field) {
+    var el=fieldEl(field.id);
+    if(el) el.classList.add("required-missing");
+  });
+  var first=missing[0], target=fieldEl(first.id);
+  if(target) {
+    target.scrollIntoView({behavior:"smooth",block:"center"});
+    var input=target.querySelector("input");
+    if(input) setTimeout(function(){input.focus();},250);
+    else selectField(first.id);
+  }
+  setStatus(missing.length+" required field(s) still need attention. Complete the highlighted fields before exporting.",true);
+  return false;
+}
+
 function exportPdf() {
   if (!state.pdfBytes) { setStatus("Open a PDF first.", true); return; }
   if (state.fields.length === 0) { setStatus("Add at least one field before exporting.", true); return; }
+  if (!validateRequiredFields()) return;
   if (!isUnlocked() && exportsUsed() >= FREE_EXPORTS) {
     loadPrice(); refreshEntitlement();
     $("payModal").classList.add("open");
@@ -813,6 +1759,13 @@ function exportPdf() {
                 rotate: angle, color: ink
               });
             }
+            return Promise.resolve();
+          }
+          if (field.type === "radio") {
+            var r=Math.min(wv,hv)*0.36;
+            var center=map(vx0+wv/2,vy0+hv/2);
+            page.drawCircle({x:center[0],y:center[1],size:r,borderColor:ink,borderWidth:1.1,color:PDFLib.rgb(1,1,1),rotate:angle});
+            if(field.value==="selected") page.drawCircle({x:center[0],y:center[1],size:r*0.52,color:ink,rotate:angle});
             return Promise.resolve();
           }
           if (field.type === "signature" && field.value) {
@@ -883,6 +1836,7 @@ function saveExport(outBytes, outName) {
 /* ---------- wiring ---------- */
 function init() {
   renderQuota();
+  updateFieldProgress();
   initSignaturePad();
   initPinchZoom();
   var input = $("fileInput");
@@ -905,11 +1859,43 @@ function init() {
   document.querySelectorAll("#toolbar [data-tool]").forEach(function (b) {
     b.addEventListener("click", function () { setTool(b.dataset.tool); });
   });
+  $("detectBtn").addEventListener("click", detectPdfFields);
+  $("suggestBtn").addEventListener("click", suggestPrintedFields);
+  $("visualDetectBtn").addEventListener("click", detectPrintedLines);
+  $("ocrBtn").addEventListener("click", runOcrDetection);
+  $("ocrReviewCancel").addEventListener("click", closeOcrReview);
+  $("ocrReviewApply").addEventListener("click", applySelectedOcr);
   $("clearBtn").addEventListener("click", function () {
+    if (state.fields.length) recordUndo();
     state.fields = [];
     state.selectedId = null;
     document.querySelectorAll(".field").forEach(function (el) { el.remove(); });
+    updateHistoryButtons();
+    updateFieldProgress();
+    scheduleDraftSave();
     setStatus("All fields cleared.");
+  });
+  $("undoBtn").addEventListener("click", undoFields);
+  $("redoBtn").addEventListener("click", redoFields);
+  $("multiSelectBtn").addEventListener("click", toggleMultiSelectMode);
+  $("deleteSelectedBtn").addEventListener("click", deleteSelectedFields);
+  $("alignLeftBtn").addEventListener("click", function(){transformSelectedFields("left");});
+  $("alignTopBtn").addEventListener("click", function(){transformSelectedFields("top");});
+  $("distributeHBtn").addEventListener("click", function(){distributeSelectedFields("x");});
+  $("distributeVBtn").addEventListener("click", function(){distributeSelectedFields("y");});
+  $("gridSnapBtn").addEventListener("click", function(){state.gridSnap=!state.gridSnap;this.setAttribute("aria-pressed",String(state.gridSnap));this.classList.toggle("active",state.gridSnap);this.textContent=state.gridSnap?"▦ Grid: on":"▦ Grid: off";setStatus(state.gridSnap?"Grid snapping enabled (1% page increments).":"Grid snapping disabled.");});
+  $("nudgeLeftBtn").addEventListener("click", function(){transformSelectedFields("left-nudge");});
+  $("nudgeRightBtn").addEventListener("click", function(){transformSelectedFields("right-nudge");});
+  $("nudgeUpBtn").addEventListener("click", function(){transformSelectedFields("up-nudge");});
+  $("nudgeDownBtn").addEventListener("click", function(){transformSelectedFields("down-nudge");});
+  $("duplicateFieldBtn").addEventListener("click", duplicateSelectedField);
+  $("requiredFieldBtn").addEventListener("click", toggleSelectedRequired);
+  $("shrinkFieldBtn").addEventListener("click", function(){resizeSelectedField(-1);});
+  $("growFieldBtn").addEventListener("click", function(){resizeSelectedField(1);});
+  document.addEventListener("keydown", function(ev) {
+    var tag = ev.target && ev.target.tagName;
+    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.key.toLowerCase()==="z" && tag!=="INPUT" && tag!=="TEXTAREA") { ev.preventDefault(); undoFields(); }
+    else if (((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase()==="y") || ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key.toLowerCase()==="z")) { ev.preventDefault(); redoFields(); }
   });
   $("exportBtn").addEventListener("click", exportPdf);
 
@@ -926,6 +1912,24 @@ function init() {
   }
 }
 window.addEventListener("error", function(e){ try{ setStatus("Error: "+(e.message||e.type), true); }catch(_){} });
+
+/* Avoid covering the active PDF field with the Android/iOS software keyboard. */
+(function initKeyboardLayout(){
+  if (!window.visualViewport) return;
+  var initialHeight=window.visualViewport.height;
+  function update(){
+    var open=window.visualViewport.height < initialHeight*0.72;
+    document.body.classList.toggle("keyboard-open",open);
+  }
+  window.visualViewport.addEventListener("resize",update);
+  window.addEventListener("orientationchange",function(){initialHeight=window.visualViewport.height;update();});
+  document.addEventListener("focusin",function(ev){
+    if(ev.target && ev.target.matches && ev.target.matches(".field input")){
+      setTimeout(function(){ev.target.scrollIntoView({block:"center",behavior:"smooth"});},180);
+    }
+  });
+})();
+
 document.addEventListener("DOMContentLoaded", function(){ try{ init(); }catch(e){ setStatus("Startup error: "+(e&&e.message?e.message:e), true); } });
 </script>
 </body>
