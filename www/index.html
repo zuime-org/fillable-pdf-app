@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fillable PDF — Fill &amp; Sign Any PDF</title>
+<meta name="description" content="Open a print-only PDF, tap to add text, dates, checkboxes and your signature, then export a filled PDF.">
+<style>
+:root{--ink:#111827;--muted:#6b7280;--line:#e5e7eb;--accent:#2563eb;--accent-dark:#1d4ed8;--bg:#f3f4f6;--card:#fff;--danger:#dc2626;--ok:#059669}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+header{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;font-weight:700}
+header .tag{color:var(--muted);font-size:12px}
+.spacer{flex:1}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer}
+button:hover{border-color:#cbd5e1}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primary:hover{background:var(--accent-dark)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.active{background:#dbeafe;border-color:var(--accent);color:var(--accent-dark);font-weight:600}
+#toolbar{display:none;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:53px;z-index:19}
+#toolbar .hint{font-size:12px;color:var(--muted);width:100%}
+#quota{font-size:12px;color:var(--muted)}
+#quota b{color:var(--ink)}
+main{max-width:900px;margin:0 auto;padding:18px 12px 60px}
+#drop{border:2px dashed #cbd5e1;border-radius:14px;background:var(--card);padding:44px 20px;text-align:center}
+#drop.drag{border-color:var(--accent);background:#eff6ff}
+#drop h2{margin:0 0 8px;font-size:22px}
+#drop p{color:var(--muted);margin:0 auto 18px;max-width:520px;line-height:1.5}
+#drop .steps{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+#drop .step{background:var(--bg);border-radius:10px;padding:10px 14px;font-size:13px;color:var(--muted)}
+#drop .step b{color:var(--ink)}
+#status{font-size:13px;color:var(--muted);text-align:center;margin:12px 0;min-height:18px}
+#status.error{color:var(--danger)}
+.page-wrap{position:relative;margin:0 auto 18px;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.12);width:fit-content;max-width:100%}
+.page-wrap canvas{display:block;max-width:100%;height:auto}
+.page-label{position:absolute;left:8px;top:8px;background:rgba(17,24,39,.75);color:#fff;font-size:11px;padding:2px 8px;border-radius:99px;pointer-events:none;z-index:3}
+.overlay{position:absolute;inset:0;z-index:2}
+.overlay.placing{cursor:crosshair}
+.field{position:absolute;border:1.5px solid var(--accent);background:rgba(37,99,235,.08);border-radius:4px;min-width:24px;min-height:18px}
+.field.selected{border-color:var(--danger);background:rgba(220,38,38,.06)}
+.field input[type=text]{width:100%;height:100%;border:0;background:transparent;font:inherit;font-size:14px;padding:1px 4px;outline:none;color:#1e3a8a}
+.field .check{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:16px;color:#1e3a8a;cursor:pointer;user-select:none}
+.field img.sig{width:100%;height:100%;object-fit:contain;pointer-events:none}
+.field .del{position:absolute;right:-9px;top:-9px;width:18px;height:18px;border-radius:50%;background:var(--danger);color:#fff;border:0;font-size:11px;line-height:1;padding:0;display:none;z-index:4}
+.field.selected .del{display:block}
+.field .grip{position:absolute;left:0;top:0;width:14px;height:100%;cursor:move;background:rgba(37,99,235,.25);border-radius:3px 0 0 3px}
+.field.checkbox-field,.field.signature-field{padding-left:0}
+.field.text-field,.field.date-field{padding-left:14px}
+.modal-back{position:fixed;inset:0;background:rgba(17,24,39,.55);z-index:50;display:none;align-items:center;justify-content:center;padding:16px}
+.modal-back.open{display:flex}
+.modal{background:#fff;border-radius:14px;padding:20px;max-width:560px;width:100%}
+.modal h3{margin:0 0 6px;font-size:18px}
+.modal p{color:var(--muted);font-size:14px;line-height:1.5}
+#sigCanvas{width:100%;height:190px;border:1.5px dashed #cbd5e1;border-radius:10px;touch-action:none;background:#fff}
+.modal .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.price{display:flex;gap:10px;margin:14px 0}
+.price div{flex:1;border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center}
+.price b{display:block;font-size:20px}
+.price span{font-size:12px;color:var(--muted)}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fillable PDF</h1>
+  <span class="tag">Fill &amp; sign print-only PDFs on your phone</span>
+  <div class="spacer"></div>
+  <span id="quota"></span>
+  <button id="openBtn" class="primary" type="button">Open PDF</button>
+  <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
+</header>
+
+<div id="toolbar">
+  <button type="button" data-tool="text">＋ Text</button>
+  <button type="button" data-tool="date">＋ Date</button>
+  <button type="button" data-tool="checkbox">＋ Checkbox</button>
+  <button type="button" data-tool="signature">✎ Signature</button>
+  <div class="spacer"></div>
+  <button type="button" id="clearBtn">Clear fields</button>
+  <button type="button" id="exportBtn" class="primary">Export filled PDF</button>
+  <div class="hint" id="toolHint">Pick a tool, then tap anywhere on the page to place it. Drag the blue bar to move a field. Tap a field to select it, ✕ deletes it.</div>
+</div>
+
+<main>
+  <div id="drop">
+    <h2>Stop printing forms just to fill them in</h2>
+    <p>Open any PDF — camp registration, dance school, sports club, rental application — tap to add text, dates, checkboxes and your signature, then export a filled PDF ready to email back.</p>
+    <button type="button" class="primary" id="dropOpenBtn">Choose a PDF</button>
+    <div class="steps">
+      <div class="step"><b>1.</b> Open PDF</div>
+      <div class="step"><b>2.</b> Tap to add fields</div>
+      <div class="step"><b>3.</b> Export &amp; send</div>
+    </div>
+    <p style="margin-top:18px;font-size:12px">Your file never leaves this device. Free plan: 3 exports.</p>
+  </div>
+  <div id="status"></div>
+  <div id="pages"></div>
+</main>
+<footer>Fillable PDF prototype · Files are processed locally in your browser · Not a legally binding e-signature service</footer>
+
+<div class="modal-back" id="sigModal">
+  <div class="modal">
+    <h3>Draw your signature</h3>
+    <p>Sign with your finger or mouse. It will be placed where you tapped.</p>
+    <canvas id="sigCanvas" width="1000" height="380"></canvas>
+    <div class="row">
+      <button type="button" id="sigClear">Clear</button>
+      <button type="button" id="sigCancel">Cancel</button>
+      <button type="button" id="sigUse" class="primary">Use signature</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-back" id="payModal">
+  <div class="modal">
+    <h3>You've used your 3 free exports</h3>
+    <p>Upgrade to keep filling and signing unlimited PDFs, save your signature, and reuse form templates.</p>
+    <div class="price">
+      <div><b>$2.99</b><span>per month</span></div>
+      <div><b>$19.99</b><span>per year</span></div>
+      <div><b>$29.99</b><span>lifetime</span></div>
+    </div>
+    <div class="row">
+      <button type="button" id="payReset">Reset demo counter</button>
+      <button type="button" id="payClose">Maybe later</button>
+      <button type="button" id="payUpgrade" class="primary">Upgrade (placeholder)</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script>
+"use strict";
+/* Fillable PDF — web prototype, Capacitor-ready (single file in www/).
+   Rendering: pdf.js (CDN). Export: pdf-lib (CDN), fields drawn onto the
+   original PDF bytes. Everything runs locally; no upload. */
+var FREE_EXPORTS = 3;
+var QUOTA_KEY = "fillablePdf.exportsUsed";
+var pdfjsLib = window["pdfjs-dist/build/pdf"];
+if (pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+}
+
+var state = {
+  pdfBytes: null,      // Uint8Array of the opened file (for pdf-lib export)
+  pdfDoc: null,        // pdf.js document
+  fileName: "document.pdf",
+  tool: null,          // "text" | "date" | "checkbox" | "signature"
+  fields: [],          // {id,page,type,x,y,w,h,value} x/y/w/h are fractions of page size
+  selectedId: null,
+  pendingSignatureAt: null
+};
+var nextId = 1;
+
+function $(id) { return document.getElementById(id); }
+function setStatus(msg, isError) {
+  var el = $("status");
+  el.textContent = msg || "";
+  el.className = isError ? "error" : "";
+}
+function exportsUsed() {
+  var n = parseInt(localStorage.getItem(QUOTA_KEY) || "0", 10);
+  return isNaN(n) ? 0 : n;
+}
+function renderQuota() {
+  var left = Math.max(0, FREE_EXPORTS - exportsUsed());
+  $("quota").innerHTML = "Free exports left: <b>" + left + " / " + FREE_EXPORTS + "</b>";
+}
+
+/* ---------- open & render ---------- */
+function openFile(file) {
+  if (!file) return;
+  if (file.type && file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
+    setStatus("That doesn't look like a PDF file.", true);
+    return;
+  }
+  state.fileName = file.name || "document.pdf";
+  setStatus("Opening " + state.fileName + " …");
+  file.arrayBuffer().then(function (buf) {
+    state.pdfBytes = new Uint8Array(buf);
+    return pdfjsLib.getDocument({ data: state.pdfBytes.slice() }).promise;
+  }).then(function (doc) {
+    state.pdfDoc = doc;
+    state.fields = [];
+    state.selectedId = null;
+    $("drop").style.display = "none";
+    $("toolbar").style.display = "flex";
+    return renderAllPages();
+  }).then(function () {
+    setStatus(state.fileName + " · " + state.pdfDoc.numPages + " page(s). Pick a tool above, then tap the page to place a field.");
+  }).catch(function (err) {
+    setStatus("Could not open this PDF: " + (err && err.message ? err.message : err), true);
+  });
+}
+
+function renderAllPages() {
+  var container = $("pages");
+  container.innerHTML = "";
+  var chain = Promise.resolve();
+  var renderOne = function (pageNum) {
+    return state.pdfDoc.getPage(pageNum).then(function (page) {
+      var base = page.getViewport({ scale: 1 });
+      var targetWidth = Math.min(860, container.clientWidth || 860);
+      var scale = targetWidth / base.width;
+      var viewport = page.getViewport({ scale: scale * 2 }); // 2x for sharpness
+      var wrap = document.createElement("div");
+      wrap.className = "page-wrap";
+      wrap.style.width = Math.round(base.width * scale) + "px";
+      var canvas = document.createElement("canvas");
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      canvas.style.width = Math.round(base.width * scale) + "px";
+      var label = document.createElement("div");
+      label.className = "page-label";
+      label.textContent = "Page " + pageNum;
+      var overlay = document.createElement("div");
+      overlay.className = "overlay";
+      overlay.dataset.page = String(pageNum);
+      overlay.addEventListener("pointerdown", onOverlayPointerDown);
+      wrap.appendChild(canvas);
+      wrap.appendChild(label);
+      wrap.appendChild(overlay);
+      container.appendChild(wrap);
+      return page.render({ canvasContext: canvas.getContext("2d"), viewport: viewport }).promise;
+    });
+  };
+  for (var i = 1; i <= state.pdfDoc.numPages; i++) {
+    (function (n) { chain = chain.then(function () { return renderOne(n); }); })(i);
+  }
+  return chain;
+}
+
+/* ---------- fields ---------- */
+var DEFAULT_SIZE = {
+  text: { w: 0.32, h: 0.032 },
+  date: { w: 0.18, h: 0.032 },
+  checkbox: { w: 0.035, h: 0.028 },
+  signature: { w: 0.34, h: 0.075 }
+};
+
+function setTool(tool) {
+  state.tool = state.tool === tool ? null : tool;
+  var buttons = document.querySelectorAll("#toolbar [data-tool]");
+  buttons.forEach(function (b) { b.classList.toggle("active", b.dataset.tool === state.tool); });
+  document.querySelectorAll(".overlay").forEach(function (o) {
+    o.classList.toggle("placing", !!state.tool);
+  });
+  $("toolHint").textContent = state.tool
+    ? "Tap on the page to place the " + state.tool + " field."
+    : "Pick a tool, then tap anywhere on the page to place it. Drag the blue bar to move a field. Tap a field to select it, ✕ deletes it.";
+}
+
+function onOverlayPointerDown(ev) {
+  var overlay = ev.currentTarget;
+  if (ev.target !== overlay) return; // tapped an existing field
+  selectField(null);
+  if (!state.tool) return;
+  var rect = overlay.getBoundingClientRect();
+  var x = (ev.clientX - rect.left) / rect.width;
+  var y = (ev.clientY - rect.top) / rect.height;
+  var page = parseInt(overlay.dataset.page, 10);
+  if (state.tool === "signature") {
+    state.pendingSignatureAt = { page: page, x: x, y: y };
+    openSignaturePad();
+    return;
+  }
+  addField(state.tool, page, x, y, state.tool === "date" ? todayString() : "");
+}
+
+function todayString() {
+  var d = new Date();
+  function p(n) { return (n < 10 ? "0" : "") + n; }
+  return p(d.getMonth() + 1) + "/" + p(d.getDate()) + "/" + d.getFullYear();
+}
+
+function addField(type, page, x, y, value) {
+  var size = DEFAULT_SIZE[type];
+  var field = {
+    id: nextId++,
+    page: page,
+    type: type,
+    x: Math.min(Math.max(x - size.w / 2, 0), 1 - size.w),
+    y: Math.min(Math.max(y - size.h / 2, 0), 1 - size.h),
+    w: size.w,
+    h: size.h,
+    value: value || ""
+  };
+  state.fields.push(field);
+  drawField(field);
+  selectField(field.id);
+  var input = fieldEl(field.id) && fieldEl(field.id).querySelector("input");
+  if (input) input.focus();
+  return field;
+}
+
+function fieldEl(id) { return document.querySelector('.field[data-id="' + id + '"]'); }
+
+function drawField(field) {
+  var overlay = document.querySelector('.overlay[data-page="' + field.page + '"]');
+  if (!overlay) return;
+  var el = document.createElement("div");
+  el.className = "field " + field.type + "-field";
+  el.dataset.id = String(field.id);
+  el.style.left = field.x * 100 + "%";
+  el.style.top = field.y * 100 + "%";
+  el.style.width = field.w * 100 + "%";
+  el.style.height = field.h * 100 + "%";
+
+  var grip = document.createElement("div");
+  grip.className = "grip";
+  grip.title = "Drag to move";
+  el.appendChild(grip);
+
+  if (field.type === "text" || field.type === "date") {
+    var input = document.createElement("input");
+    input.type = "text";
+    input.value = field.value;
+    input.placeholder = field.type === "date" ? "MM/DD/YYYY" : "Type here";
+    input.addEventListener("input", function () { field.value = input.value; });
+    input.addEventListener("pointerdown", function () { selectField(field.id); });
+    el.appendChild(input);
+  } else if (field.type === "checkbox") {
+    var check = document.createElement("div");
+    check.className = "check";
+    check.textContent = field.value === "checked" ? "✕" : "";
+    check.title = "Tap to toggle";
+    check.addEventListener("pointerdown", function (ev) {
+      ev.stopPropagation();
+      selectField(field.id);
+      field.value = field.value === "checked" ? "" : "checked";
+      check.textContent = field.value === "checked" ? "✕" : "";
+    });
+    el.appendChild(check);
+  } else if (field.type === "signature") {
+    var img = document.createElement("img");
+    img.className = "sig";
+    img.alt = "Signature";
+    img.src = field.value;
+    el.appendChild(img);
+    el.addEventListener("pointerdown", function () { selectField(field.id); });
+  }
+
+  var del = document.createElement("button");
+  del.type = "button";
+  del.className = "del";
+  del.textContent = "✕";
+  del.title = "Delete field";
+  del.addEventListener("pointerdown", function (ev) {
+    ev.stopPropagation();
+    state.fields = state.fields.filter(function (f) { return f.id !== field.id; });
+    el.remove();
+    if (state.selectedId === field.id) state.selectedId = null;
+  });
+  el.appendChild(del);
+  overlay.appendChild(el);
+  makeDraggable(el, grip, field, overlay);
+}
+
+function selectField(id) {
+  state.selectedId = id;
+  document.querySelectorAll(".field").forEach(function (el) {
+    el.classList.toggle("selected", parseInt(el.dataset.id, 10) === id);
+  });
+}
+
+function makeDraggable(el, handle, field, overlay) {
+  handle.addEventListener("pointerdown", function (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    selectField(field.id);
+    var rect = overlay.getBoundingClientRect();
+    var startX = ev.clientX, startY = ev.clientY;
+    var origX = field.x, origY = field.y;
+    function move(e) {
+      field.x = Math.min(Math.max(origX + (e.clientX - startX) / rect.width, 0), 1 - field.w);
+      field.y = Math.min(Math.max(origY + (e.clientY - startY) / rect.height, 0), 1 - field.h);
+      el.style.left = field.x * 100 + "%";
+      el.style.top = field.y * 100 + "%";
+    }
+    function up() {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    }
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  });
+}
+
+/* ---------- signature pad ---------- */
+var sigCtx = null, sigDrawing = false, sigHasInk = false;
+function openSignaturePad() {
+  $("sigModal").classList.add("open");
+  var canvas = $("sigCanvas");
+  sigCtx = canvas.getContext("2d");
+  sigCtx.lineWidth = 4;
+  sigCtx.lineCap = "round";
+  sigCtx.lineJoin = "round";
+  sigCtx.strokeStyle = "#1e3a8a";
+  sigHasInk = false;
+}
+function sigPos(ev) {
+  var canvas = $("sigCanvas");
+  var rect = canvas.getBoundingClientRect();
+  return {
+    x: (ev.clientX - rect.left) / rect.width * canvas.width,
+    y: (ev.clientY - rect.top) / rect.height * canvas.height
+  };
+}
+function initSignaturePad() {
+  var canvas = $("sigCanvas");
+  canvas.addEventListener("pointerdown", function (ev) {
+    sigDrawing = true;
+    var p = sigPos(ev);
+    sigCtx.beginPath();
+    sigCtx.moveTo(p.x, p.y);
+  });
+  canvas.addEventListener("pointermove", function (ev) {
+    if (!sigDrawing) return;
+    var p = sigPos(ev);
+    sigCtx.lineTo(p.x, p.y);
+    sigCtx.stroke();
+    sigHasInk = true;
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(function (name) {
+    canvas.addEventListener(name, function () { sigDrawing = false; });
+  });
+  $("sigClear").addEventListener("click", function () {
+    sigCtx.clearRect(0, 0, canvas.width, canvas.height);
+    sigHasInk = false;
+  });
+  $("sigCancel").addEventListener("click", function () {
+    $("sigModal").classList.remove("open");
+    state.pendingSignatureAt = null;
+  });
+  $("sigUse").addEventListener("click", function () {
+    if (!sigHasInk) { setStatus("Draw your signature first.", true); return; }
+    var dataUrl = canvas.toDataURL("image/png");
+    $("sigModal").classList.remove("open");
+    var at = state.pendingSignatureAt;
+    state.pendingSignatureAt = null;
+    if (at) addField("signature", at.page, at.x, at.y, dataUrl);
+  });
+}
+
+/* ---------- export with pdf-lib ---------- */
+function exportPdf() {
+  if (!state.pdfBytes) { setStatus("Open a PDF first.", true); return; }
+  if (state.fields.length === 0) { setStatus("Add at least one field before exporting.", true); return; }
+  if (exportsUsed() >= FREE_EXPORTS) { $("payModal").classList.add("open"); return; }
+  setStatus("Building your filled PDF …");
+  var PDFLib = window.PDFLib;
+  PDFLib.PDFDocument.load(state.pdfBytes).then(function (doc) {
+    return doc.embedFont(PDFLib.StandardFonts.Helvetica).then(function (font) {
+      var pages = doc.getPages();
+      var jobs = state.fields.map(function (field) {
+        var page = pages[field.page - 1];
+        if (!page) return Promise.resolve();
+        var pw = page.getWidth(), ph = page.getHeight();
+        var x = field.x * pw;
+        var w = field.w * pw;
+        var h = field.h * ph;
+        var yTop = ph - field.y * ph; // pdf-lib origin is bottom-left
+        if (field.type === "text" || field.type === "date") {
+          if (field.value) {
+            var size = Math.min(13, Math.max(8, h * 0.62));
+            page.drawText(field.value, {
+              x: x + 3, y: yTop - h + (h - size) / 2 + 1,
+              size: size, font: font, color: PDFLib.rgb(0.05, 0.1, 0.45)
+            });
+          }
+          return Promise.resolve();
+        }
+        if (field.type === "checkbox") {
+          if (field.value === "checked") {
+            var s = Math.min(w, h);
+            page.drawText("X", {
+              x: x + (w - s * 0.7) / 2, y: yTop - h + s * 0.18,
+              size: s * 0.85, font: font, color: PDFLib.rgb(0.05, 0.1, 0.45)
+            });
+          }
+          return Promise.resolve();
+        }
+        if (field.type === "signature" && field.value) {
+          var base64 = field.value.split(",")[1];
+          var bytes = Uint8Array.from(atob(base64), function (c) { return c.charCodeAt(0); });
+          return doc.embedPng(bytes).then(function (png) {
+            page.drawImage(png, { x: x, y: yTop - h, width: w, height: h });
+          });
+        }
+        return Promise.resolve();
+      });
+      return Promise.all(jobs).then(function () { return doc.save(); });
+    });
+  }).then(function (outBytes) {
+    var blob = new Blob([outBytes], { type: "application/pdf" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = state.fileName.replace(/\.pdf$/i, "") + "-filled.pdf";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    localStorage.setItem(QUOTA_KEY, String(exportsUsed() + 1));
+    renderQuota();
+    setStatus("Done — your filled PDF was downloaded. " +
+      Math.max(0, FREE_EXPORTS - exportsUsed()) + " free export(s) left.");
+  }).catch(function (err) {
+    setStatus("Export failed: " + (err && err.message ? err.message : err), true);
+  });
+}
+
+/* ---------- wiring ---------- */
+function init() {
+  renderQuota();
+  initSignaturePad();
+  var input = $("fileInput");
+  $("openBtn").addEventListener("click", function () { input.click(); });
+  $("dropOpenBtn").addEventListener("click", function () { input.click(); });
+  input.addEventListener("change", function () { openFile(input.files[0]); input.value = ""; });
+
+  var drop = $("drop");
+  ["dragenter", "dragover"].forEach(function (name) {
+    drop.addEventListener(name, function (ev) { ev.preventDefault(); drop.classList.add("drag"); });
+  });
+  ["dragleave", "drop"].forEach(function (name) {
+    drop.addEventListener(name, function (ev) { ev.preventDefault(); drop.classList.remove("drag"); });
+  });
+  drop.addEventListener("drop", function (ev) {
+    var file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+    openFile(file);
+  });
+
+  document.querySelectorAll("#toolbar [data-tool]").forEach(function (b) {
+    b.addEventListener("click", function () { setTool(b.dataset.tool); });
+  });
+  $("clearBtn").addEventListener("click", function () {
+    state.fields = [];
+    state.selectedId = null;
+    document.querySelectorAll(".field").forEach(function (el) { el.remove(); });
+    setStatus("All fields cleared.");
+  });
+  $("exportBtn").addEventListener("click", exportPdf);
+
+  $("payClose").addEventListener("click", function () { $("payModal").classList.remove("open"); });
+  $("payUpgrade").addEventListener("click", function () {
+    setStatus("Upgrade is a placeholder in this prototype — wire StoreKit / Play Billing here.");
+    $("payModal").classList.remove("open");
+  });
+  $("payReset").addEventListener("click", function () {
+    localStorage.removeItem(QUOTA_KEY);
+    renderQuota();
+    $("payModal").classList.remove("open");
+    setStatus("Demo counter reset. 3 free exports restored.");
+  });
+
+  if (!pdfjsLib || !window.PDFLib) {
+    setStatus("Libraries failed to load — check your connection and reload.", true);
+  }
+}
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>
