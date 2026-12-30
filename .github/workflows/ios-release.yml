@@ -10,6 +10,10 @@ on:
   push:
     tags:
       - "ios-v*"
+      # A/B diagnostic tag: builds a TestFlight IPA with the IAP
+      # plugin temporarily excluded to isolate a launch crash.
+      # Does NOT modify repository sources; runner-local only.
+      - "ios-ab-noiap*"
   workflow_dispatch:
     inputs:
       tag:
@@ -53,6 +57,18 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # A/B launch-crash isolation: on an ios-ab-noiap* tag, drop
+      # @capgo/native-purchases from the runner-local package.json +
+      # lockfile before `cap sync ios`, so the native plugin is not
+      # registered in the generated Xcode project. Repository files
+      # are untouched; this only affects the single diagnostic build.
+      - name: A/B diagnostic - exclude IAP plugin
+        if: startsWith(github.ref_name, 'ios-ab-noiap')
+        run: |
+          npm uninstall @capgo/native-purchases --no-audit --no-fund
+          echo "::notice::A/B build: @capgo/native-purchases removed from runner-local deps"
+          grep -i native-purchases package.json && { echo "::error::IAP still in package.json"; exit 1; } || echo "verified: IAP not in package.json"
 
       # Apps with vendored native plugin JS bridges (www/vendor/,
       # single-file page, no bundler) get them refreshed from
@@ -243,7 +259,11 @@ jobs:
         run: |
           set -euo pipefail
           MARKETING_VERSION="${TAG#ios-v}"
-          [ "$MARKETING_VERSION" != "$TAG" ] || MARKETING_VERSION="1.0.0"
+          if [ "$MARKETING_VERSION" = "$TAG" ]; then MARKETING_VERSION="1.0.0"; fi
+          # A/B diagnostic tags (ios-ab-noiap*) are not version numbers;
+          # keep the same marketing version as the release so TestFlight
+          # groups them under the same version for direct comparison.
+          if [[ "$TAG" == ios-ab-noiap* ]]; then MARKETING_VERSION="1.0.1"; fi
           echo "MARKETING_VERSION=$MARKETING_VERSION CURRENT_PROJECT_VERSION=$RUN_NUMBER"
           ARCHIVE="build/${APP_SLUG}-${GITHUB_REF_NAME}.xcarchive"
           # Cloud automatic signing can intermittently fail on a fresh
