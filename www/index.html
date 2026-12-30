@@ -64,6 +64,57 @@ main{max-width:900px;margin:0 auto;padding:18px 12px 60px;overflow-x:auto}
 .price b{display:block;font-size:20px}
 .price span{font-size:12px;color:var(--muted)}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+
+/* Refined mobile-first editor UI — presentation only */
+:root{--ink:#172033;--muted:#687386;--line:#e4e9f2;--accent:#2563eb;--accent-dark:#1d4ed8;--bg:#f3f6fb;--ok:#16834a}
+body{color:var(--ink);background:var(--bg)}
+header{padding:12px 16px;gap:10px;box-shadow:0 2px 12px rgba(20,39,74,.05)}
+header h1{font-size:17px;letter-spacing:-.02em}
+header .tag{font-size:12px}
+#quota{padding:7px 10px;border-radius:999px;background:#fff4d8;color:#76520b;font-weight:600;white-space:nowrap}
+#quota b{color:#513800}
+button{min-height:40px;border-radius:12px;transition:background .15s,border-color .15s,transform .15s}
+button:active{transform:scale(.98)}
+button.primary{border-radius:14px;box-shadow:0 3px 9px rgba(37,99,235,.16)}
+#toolbar{gap:9px;padding:12px 16px;box-shadow:0 3px 12px rgba(20,39,74,.04)}
+#toolbar [data-tool]{min-height:44px;padding:10px 14px;font-weight:600}
+#toolbar [data-tool].active{background:#e8f0ff;border-color:#7ba5ff;color:#1555c7}
+#toolbar .hint{line-height:1.45}
+main{max-width:980px;padding:18px 16px 72px}
+#drop{border:1px solid #e0e7f2;border-radius:20px;padding:48px 22px;box-shadow:0 8px 30px rgba(25,48,88,.06)}
+#drop h2{font-size:24px;letter-spacing:-.03em}
+#status{border-radius:10px;line-height:1.45}
+.page-wrap{border-radius:8px;box-shadow:0 5px 24px rgba(22,38,65,.12)}
+.page-wrap canvas{border-radius:8px}
+.page-label{left:12px;top:12px;padding:4px 10px;font-size:11px}
+.field{border:1.5px dashed #6d95d9;background:rgba(37,99,235,.075);border-radius:6px}
+.field.selected{border:2px solid var(--accent);background:rgba(37,99,235,.12);box-shadow:0 0 0 2px rgba(37,99,235,.10)}
+.field input[type=text]{font-size:15px;color:#172b55;padding:2px 7px}
+.field .del{width:22px;height:22px;right:-9px;top:-9px;font-size:12px}
+#zoomPct{font-variant-numeric:tabular-nums;font-weight:600}
+@media(max-width:700px){
+ header{padding:10px 14px;gap:8px;flex-wrap:wrap}
+ header h1{font-size:16px;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ header .tag{display:none}
+ #quota{font-size:11px;padding:6px 9px;margin-left:auto}
+ #openBtn{min-height:42px;padding:9px 13px}
+ #toolbar{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:45;background:rgba(255,255,255,.97);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:0;border-top:1px solid #e4e9f2;border-radius:18px 18px 0 0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -8px 28px rgba(20,39,74,.12);gap:7px}
+ #toolbar [data-tool]{flex:1 1 calc(25% - 7px);min-width:0;padding:9px 4px;font-size:13px;min-height:46px;border-radius:13px}
+ #toolbar .spacer{display:none}
+ #zoomBar{order:5;flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:8px}
+ #zoomBar button{min-width:40px;min-height:38px;padding:6px 10px}
+ #zoomPct{min-width:42px;text-align:center}
+ #clearBtn{order:6;flex:1 1 auto;min-height:38px;padding:7px 10px;font-size:12px}
+ #exportBtn{order:7;flex:1 1 100%;width:100%;min-height:44px}
+ #toolbar .hint{display:none}
+ main{padding:14px 10px calc(170px + env(safe-area-inset-bottom));overflow-x:auto}
+ #drop{padding:38px 18px;border-radius:16px}
+ #drop h2{font-size:21px}
+ .page-wrap{margin-bottom:14px}
+ .field input[type=text]{font-size:14px}
+ #status{font-size:12px;margin:8px 0}
+}
+
 </style>
 </head>
 <body>
