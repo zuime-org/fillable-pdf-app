@@ -1185,6 +1185,7 @@ function runOcrDetection() {
   getOcrWorker().then(function(worker) {
     var wraps=Array.prototype.slice.call(document.querySelectorAll(".page-wrap"));
     var candidates=[];
+    var lowConfidenceCount=0;
     var chain=Promise.resolve();
     wraps.forEach(function(wrap,index) {
       chain=chain.then(function() {
@@ -1216,6 +1217,9 @@ function runOcrDetection() {
             var isDate=/\b(date of birth|date|dob)\b|出生日期|日期/.test(compact);
             var isLabel=/\b(first name|last name|full name|name|date of birth|date|dob|age|school|address|city|state|zip code|postal code|phone|mobile|email address|email|parent|guardian|emergency contact|allergies|medication|company|title|signature)\b|姓名|名字|出生日期|日期|年龄|学校|地址|电话|手机|邮箱|紧急联系人|过敏|药物/.test(compact);
             if (!isLabel) return;
+            var confidence=line.words.reduce(function(sum,word){return sum+(Number(word.confidence)||0);},0)/Math.max(1,line.words.length);
+            // Avoid auto-placing fields from very uncertain OCR output.
+            if (confidence < 55) { lowConfidenceCount++; return; }
             var last=line.words[line.words.length-1].bbox;
             var first=line.words[0].bbox;
             var pageW=canvas.width,pageH=canvas.height;
@@ -1224,7 +1228,7 @@ function runOcrDetection() {
             var w=Math.min(0.88-x,Math.max(0.18,(pageW-last.x1-12)/pageW));
             var h=Math.max(0.022,Math.min(0.05,((last.y1-last.y0)*1.65)/pageH));
             if (w<0.12 || y+h>0.99) return;
-            candidates.push({page:pageNum,type:isDate?"date":"text",x:x,y:y,w:w,h:h,value:""});
+            candidates.push({page:pageNum,type:isDate?"date":"text",x:x,y:y,w:w,h:h,value:"",ocrConfidence:Math.round(confidence)});
           });
         });
       });
@@ -1252,8 +1256,8 @@ function runOcrDetection() {
         scheduleDraftSave();
       }
       setStatus(added.length
-        ? "OCR found "+added.length+" possible field label(s). Review every position and remove false positives before export."
-        : "OCR finished but no supported form labels were found. You can still use Find blank lines or add fields manually.");
+        ? "OCR added "+added.length+" field suggestion(s) with at least 55% word confidence. Skipped "+lowConfidenceCount+" low-confidence label(s). Review positions before export."
+        : "OCR found no reliable supported labels. Skipped "+lowConfidenceCount+" low-confidence label(s). Try a clearer scan or use Find blank lines/manual fields.");
     });
   }).catch(function(err) {
     setStatus("OCR could not run: "+(err && err.message ? err.message : err),true);
