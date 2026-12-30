@@ -823,9 +823,8 @@ function distributeSelectedFields(axis) {
   var start=axis==="x"?first.x:first.y;
   var end=axis==="x"?last.x:last.y;
   var span=(axis==="x"?last.w:last.h);
-  var available=end-start-span;
-  var total=fields.slice(1,-1).reduce(function(sum,field){return sum+(axis==="x"?field.w:field.h);},0);
-  var gap=(available-total)/(fields.length-1);
+  var total=fields.reduce(function(sum,field){return sum+(axis==="x"?field.w:field.h);},0);
+  var gap=(end-start-total)/(fields.length-1);
   if(gap<0){setStatus("Fields are too large to distribute without overlap.",true);return;}
   recordUndo();
   var cursor=start;
