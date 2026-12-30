@@ -213,6 +213,12 @@ main{max-width:980px;padding:18px 16px 72px}
   <button type="button" id="redoBtn" disabled aria-label="Redo">↷ Redo</button>
   <button type="button" id="multiSelectBtn" aria-pressed="false" title="Select multiple fields">☷ Multi-select</button>
   <button type="button" id="deleteSelectedBtn" disabled title="Delete selected fields">⌫ Delete selected</button>
+  <button type="button" id="alignLeftBtn" disabled title="Align selected fields to the left">⇤ Align left</button>
+  <button type="button" id="alignTopBtn" disabled title="Align selected fields to the top">⇡ Align top</button>
+  <button type="button" id="nudgeLeftBtn" disabled title="Move selected fields left">←</button>
+  <button type="button" id="nudgeRightBtn" disabled title="Move selected fields right">→</button>
+  <button type="button" id="nudgeUpBtn" disabled title="Move selected fields up">↑</button>
+  <button type="button" id="nudgeDownBtn" disabled title="Move selected fields down">↓</button>
   <button type="button" id="duplicateFieldBtn" disabled title="Duplicate selected field">▣ Duplicate</button>
   <button type="button" id="requiredFieldBtn" disabled title="Toggle required on selected field">＊ Required</button>
   <button type="button" id="shrinkFieldBtn" disabled title="Make selected field narrower">− Width</button>
@@ -785,6 +791,7 @@ function refreshFieldSelection() {
   updateSelectedFieldControls();
   var del=$("deleteSelectedBtn");
   if(del) del.disabled=!ids.length;
+  ["alignLeftBtn","alignTopBtn","nudgeLeftBtn","nudgeRightBtn","nudgeUpBtn","nudgeDownBtn"].forEach(function(id){var button=$(id);if(button)button.disabled=ids.length<2;});
 }
 function selectField(id) {
   state.selectedIds=id==null?[]:[id];
@@ -803,6 +810,26 @@ function toggleMultiSelectMode() {
   button.classList.toggle("active",state.multiSelectMode);
   if(!state.multiSelectMode && selectedFieldIds().length>1) selectField(state.selectedId);
   setStatus(state.multiSelectMode?"Multi-select enabled. Tap fields to add or remove them from the selection.":"Multi-select disabled.");
+}
+function transformSelectedFields(mode) {
+  var ids=selectedFieldIds().slice();
+  var fields=state.fields.filter(function(field){return ids.indexOf(field.id)!==-1;});
+  if(fields.length<2)return;
+  var minX=Math.min.apply(null,fields.map(function(field){return field.x;}));
+  var minY=Math.min.apply(null,fields.map(function(field){return field.y;}));
+  var maxRight=Math.max.apply(null,fields.map(function(field){return field.x+field.w;}));
+  var maxBottom=Math.max.apply(null,fields.map(function(field){return field.y+field.h;}));
+  var dx=0,dy=0;
+  if(mode==="left")dx=-minX; else if(mode==="top")dy=-minY;
+  else if(mode==="left-nudge")dx=-0.008; else if(mode==="right-nudge")dx=0.008;
+  else if(mode==="up-nudge")dy=-0.008; else if(mode==="down-nudge")dy=0.008;
+  dx=Math.max(-minX,Math.min(1-maxRight,dx));
+  dy=Math.max(-minY,Math.min(1-maxBottom,dy));
+  if(Math.abs(dx)<0.0001&&Math.abs(dy)<0.0001)return;
+  recordUndo();
+  fields.forEach(function(field){field.x+=dx;field.y+=dy;var el=fieldEl(field.id);if(el){el.style.left=field.x*100+"%";el.style.top=field.y*100+"%";}});
+  scheduleDraftSave();
+  setStatus(mode==="left"?"Aligned "+fields.length+" fields to the left.":mode==="top"?"Aligned "+fields.length+" fields to the top.":"Moved "+fields.length+" selected fields.");
 }
 function deleteSelectedFields() {
   var ids=selectedFieldIds().slice();
@@ -1778,6 +1805,12 @@ function init() {
   $("redoBtn").addEventListener("click", redoFields);
   $("multiSelectBtn").addEventListener("click", toggleMultiSelectMode);
   $("deleteSelectedBtn").addEventListener("click", deleteSelectedFields);
+  $("alignLeftBtn").addEventListener("click", function(){transformSelectedFields("left");});
+  $("alignTopBtn").addEventListener("click", function(){transformSelectedFields("top");});
+  $("nudgeLeftBtn").addEventListener("click", function(){transformSelectedFields("left-nudge");});
+  $("nudgeRightBtn").addEventListener("click", function(){transformSelectedFields("right-nudge");});
+  $("nudgeUpBtn").addEventListener("click", function(){transformSelectedFields("up-nudge");});
+  $("nudgeDownBtn").addEventListener("click", function(){transformSelectedFields("down-nudge");});
   $("duplicateFieldBtn").addEventListener("click", duplicateSelectedField);
   $("requiredFieldBtn").addEventListener("click", toggleSelectedRequired);
   $("shrinkFieldBtn").addEventListener("click", function(){resizeSelectedField(-1);});
