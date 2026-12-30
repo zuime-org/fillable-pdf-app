@@ -693,7 +693,7 @@ function drawField(field) {
   el.className = "field " + field.type + "-field";
   el.dataset.id = String(field.id);
   el.addEventListener("pointerdown",function(ev){
-    if(state.multiSelectMode && ev.target===el){ev.stopPropagation();toggleFieldSelection(field.id);}
+    if(state.multiSelectMode){ev.preventDefault();ev.stopPropagation();toggleFieldSelection(field.id);}
   },true);
   el.style.left = field.x * 100 + "%";
   el.style.top = field.y * 100 + "%";
@@ -787,7 +787,7 @@ function refreshFieldSelection() {
   if(del) del.disabled=!ids.length;
 }
 function selectField(id) {
-  state.selectedIds=[id];
+  state.selectedIds=id==null?[]:[id];
   refreshFieldSelection();
 }
 function toggleFieldSelection(id) {
