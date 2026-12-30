@@ -147,6 +147,73 @@ jobs:
           tail -1 "$KEY_PATH" | grep -q 'END PRIVATE KEY'   || { echo "::error::ASC key is missing END PRIVATE KEY"; exit 1; }
           echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
 
+      # GitHub macOS runners are fresh VMs each run (empty keychain),
+      # but Apple links an API-created "Apple Development" certificate
+      # to the runner's machine fingerprint. After the first run, the
+      # next run finds that certificate on the account with no matching
+      # private key -> "Revoke certificate: Your account already has an
+      # Apple Development signing certificate for this machine".
+      # Revoke only stale API-created DEVELOPMENT certs before archiving
+      # so Xcode can issue a fresh cert+key pair. Never touches certs
+      # created manually in Apple Developer / on a real Mac.
+      - name: Revoke stale API-created Development certificates
+        if: env.APP_STORE_CONNECT_API_KEY != ''
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, subprocess, sys, time, urllib.request, urllib.error
+
+          def b64u(b):
+              return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+          def der_len(buf, i):
+              first = buf[i]; i += 1
+              if first & 0x80:
+                  n = first & 0x7f
+                  return int.from_bytes(buf[i:i+n], "big"), i + n
+              return first, i
+
+          key_id = os.environ["APP_STORE_CONNECT_KEY_ID"]
+          issuer = os.environ["APP_STORE_CONNECT_ISSUER_ID"]
+          key_path = os.environ["ASC_KEY_PATH"]
+          now = int(time.time())
+          header = b64u(json.dumps({"alg": "ES256", "typ": "JWT", "kid": key_id}, separators=(",", ":")).encode())
+          payload = b64u(json.dumps({"iss": issuer, "iat": now, "exp": now + 1200, "aud": "appstoreconnect-v1"}, separators=(",", ":")).encode())
+          signing_input = f"{header}.{payload}".encode()
+          der = subprocess.check_output(["openssl", "dgst", "-sha256", "-sign", key_path], input=signing_input)
+          assert der[0] == 0x30, "unexpected DER"
+          _, p = der_len(der, 1)
+          assert der[p] == 0x02
+          rlen, p = der_len(der, p + 1)
+          r = der[p:p+rlen]; p += rlen
+          assert der[p] == 0x02
+          slen, p = der_len(der, p + 1)
+          s = der[p:p+slen]
+          raw = (r.lstrip(b"\x00") or b"\x00").rjust(32, b"\x00") + (s.lstrip(b"\x00") or b"\x00").rjust(32, b"\x00")
+          token = f"{header}.{payload}.{b64u(raw)}"
+
+          def api(path, method="GET"):
+              req = urllib.request.Request("https://api.appstoreconnect.apple.com" + path,
+                                           method=method, headers={"Authorization": "Bearer " + token})
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      body = resp.read()
+                      return json.loads(body) if body else None
+              except urllib.error.HTTPError as e:
+                  print(f"ASC API {method} {path} -> {e.code}: {e.read().decode('utf-8','replace')[:300]}")
+                  sys.exit(1)
+
+          data = api("/v1/certificates?filter[type]=DEVELOPMENT&limit=200")
+          revoked = 0
+          for c in data.get("data", []):
+              a = c["attributes"]
+              cn = (a.get("commonName") or "") + " " + (a.get("name") or "")
+              if "Created via API" in cn:
+                  print("Revoking stale API cert:", c["id"], cn.strip())
+                  api("/v1/certificates/" + c["id"], "DELETE")
+                  revoked += 1
+          print("Revoked", revoked, "stale API-created DEVELOPMENT certificate(s)")
+          PY
+
       # Cloud automatic signing: Xcode creates/downloads the
       # distribution certificate + provisioning profile via the
       # ASC API key (-allowProvisioningUpdates). No .p12 or
