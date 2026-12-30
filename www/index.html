@@ -179,6 +179,9 @@ main{max-width:980px;padding:18px 16px 72px}
 .field.required-field{border-style:solid;border-color:#d97706}
 .field .required-mark{position:absolute;right:2px;top:-13px;color:#b45309;font-size:18px;font-weight:800;line-height:1;z-index:3;pointer-events:none;text-shadow:0 1px #fff}
 .field.required-missing{border:2px solid #dc2626!important;background:rgba(220,38,38,.12)!important;box-shadow:0 0 0 3px rgba(220,38,38,.14)}
+#toolbar button:disabled{opacity:.42}
+#toolbar button.active{background:#fff7ed;border-color:#d97706;color:#92400e}
+@media(max-width:700px){#toolbar{gap:6px;padding:8px}#toolbar button{min-height:40px;padding:7px 9px;font-size:12px}#toolbar .hint{font-size:11px}}
 </style>
 </head>
 <body>
@@ -206,6 +209,10 @@ main{max-width:980px;padding:18px 16px 72px}
   <span id="zoomBar"><button type="button" id="zoomOut" aria-label="Zoom out">−</button><span id="zoomPct">100%</span><button type="button" id="zoomIn" aria-label="Zoom in">＋</button></span>
 <button type="button" id="undoBtn" disabled aria-label="Undo">↶ Undo</button>
   <button type="button" id="redoBtn" disabled aria-label="Redo">↷ Redo</button>
+  <button type="button" id="duplicateFieldBtn" disabled title="Duplicate selected field">▣ Duplicate</button>
+  <button type="button" id="requiredFieldBtn" disabled title="Toggle required on selected field">＊ Required</button>
+  <button type="button" id="shrinkFieldBtn" disabled title="Make selected field narrower">− Width</button>
+  <button type="button" id="growFieldBtn" disabled title="Make selected field wider">＋ Width</button>
   <button type="button" id="clearBtn">Clear fields</button>
   <button type="button" id="exportBtn" class="primary">Export filled PDF</button>
   <div class="hint" id="toolHint">Pick a tool, then tap anywhere on the page to place it. Drag the blue ⋮⋮ handle to move a field. Pinch with two fingers (or ＋/−) to zoom, drag the page to scroll. Tap a field to select it, ✕ deletes it.</div>
@@ -752,11 +759,59 @@ function drawField(field) {
   makeDraggable(el, grip, field, overlay);
 }
 
+function updateSelectedFieldControls() {
+  var field=state.fields.find(function(item){return item.id===state.selectedId;});
+  ["duplicateFieldBtn","requiredFieldBtn","shrinkFieldBtn","growFieldBtn"].forEach(function(id){var button=$(id);if(button)button.disabled=!field;});
+  var required=$("requiredFieldBtn");
+  if(required){required.textContent=field&&field.required?"＊ Required: on":"＊ Required";required.classList.toggle("active",!!(field&&field.required));}
+}
 function selectField(id) {
   state.selectedId = id;
   document.querySelectorAll(".field").forEach(function (el) {
     el.classList.toggle("selected", parseInt(el.dataset.id, 10) === id);
   });
+  updateSelectedFieldControls();
+}
+
+function duplicateSelectedField() {
+  var source=state.fields.find(function(field){return field.id===state.selectedId;});
+  if(!source)return;
+  recordUndo();
+  var copy=Object.assign({},source,{id:nextId++});
+  copy.x=Math.min(1-copy.w,Math.max(0,source.x+Math.min(0.025,1-source.x-source.w)));
+  copy.y=Math.min(1-copy.h,Math.max(0,source.y+Math.min(0.025,1-source.y-source.h)));
+  state.fields.push(copy);
+  drawField(copy);
+  selectField(copy.id);
+  updateFieldProgress();
+  scheduleDraftSave();
+  setStatus("Field duplicated. Drag it into position and edit its value.");
+}
+function toggleSelectedRequired() {
+  var field=state.fields.find(function(item){return item.id===state.selectedId;});
+  if(!field)return;
+  recordUndo();
+  field.required=!field.required;
+  var selectedId=field.id;
+  redrawFields();
+  selectField(selectedId);
+  scheduleDraftSave();
+  setStatus(field.required?"Selected field marked as required.":"Required flag removed from selected field.");
+}
+function resizeSelectedField(direction) {
+  var field=state.fields.find(function(item){return item.id===state.selectedId;});
+  if(!field)return;
+  var delta=direction*0.025;
+  var nextW=Math.max(0.035,Math.min(0.95,field.w+delta));
+  if(Math.abs(nextW-field.w)<0.001)return;
+  recordUndo();
+  var center=field.x+field.w/2;
+  field.w=nextW;
+  field.x=Math.max(0,Math.min(1-field.w,center-field.w/2));
+  var el=fieldEl(field.id);
+  if(el){el.style.left=field.x*100+"%";el.style.width=field.w*100+"%";}
+  scheduleDraftSave();
+  setStatus("Selected field width adjusted.");
 }
 
 function makeDraggable(el, handle, field, overlay) {
@@ -1677,6 +1732,10 @@ function init() {
   });
   $("undoBtn").addEventListener("click", undoFields);
   $("redoBtn").addEventListener("click", redoFields);
+  $("duplicateFieldBtn").addEventListener("click", duplicateSelectedField);
+  $("requiredFieldBtn").addEventListener("click", toggleSelectedRequired);
+  $("shrinkFieldBtn").addEventListener("click", function(){resizeSelectedField(-1);});
+  $("growFieldBtn").addEventListener("click", function(){resizeSelectedField(1);});
   document.addEventListener("keydown", function(ev) {
     var tag = ev.target && ev.target.tagName;
     if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.key.toLowerCase()==="z" && tag!=="INPUT" && tag!=="TEXTAREA") { ev.preventDefault(); undoFields(); }
