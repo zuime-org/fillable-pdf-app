@@ -6,6 +6,7 @@ name: Android Release
 # iOS release is separate: ios-release.yml, tag ios-v*.
 # Signing secrets: zuime-org organization secrets
 # (ANDROID_KEYSTORE_* / PLAY_STORE_SERVICE_ACCOUNT_JSON).
+
 on:
   push:
     tags:
@@ -44,7 +45,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Apps with vendored native plugin JS bridges (www/vendor/,
+      # Apps with vendored native plugin JS bridges (www/vendor/
       # single-file page, no bundler) get them refreshed from
       # node_modules so copies match installed plugins.
       # No-op for apps without www/vendor.
@@ -59,7 +60,7 @@ jobs:
               cp node_modules/@capgo/capacitor-document-scanner/dist/plugin.js www/vendor/document-scanner.js
             fi
             if [ -d node_modules/@capgo/capacitor-ocr ]; then
-              cp node_modules/@capgo/capacitor-ocr/dist/plugin.js www/vendor/ocr.js
+              cp node_modules/@capgo/capacitor-ocr/dist/plugin.js www/vendor/capacitor-ocr.js
             fi
             perl -pi -e 's{^//# sourceMappingURL=.*$}{}m' www/vendor/*.js
             ls -l www/vendor
@@ -73,6 +74,16 @@ jobs:
 
       - name: Sync web assets
         run: npx cap sync android
+
+      - name: Add Play Billing permission (if IAP plugin used)
+        run: |
+          if [ -d node_modules/@capgo/native-purchases ]; then
+            grep -q NativePurchases android/app/src/main/assets/capacitor.plugins.json
+            M=android/app/src/main/AndroidManifest.xml
+            grep -q 'com.android.vending.BILLING' "$M" || \
+              perl -pi -e 's{(<uses-permission android:name="android.permission.INTERNET" />)}{$1\n    <uses-permission android:name="com.android.vending.BILLING" />}' "$M"
+            grep BILLING "$M"
+          fi
 
       # Fail loudly if the native ASR plugin did not register;
       # otherwise the app silently falls back to WebView speech
