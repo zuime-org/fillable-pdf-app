@@ -251,6 +251,19 @@ jobs:
       # Requires: ASC API key role App Manager or Admin, and an
       # app record with bundle id (caller package_name) already
       # created in App Store Connect (one-time, web UI).
+      # Xcode 26/27 SDK split SwiftUI into SwiftUICore.framework (iOS 26+ only).
+      # Capacitor 9's SwiftUI App entry (App.swift / CapacitorView) links it as a
+      # REQUIRED dylib, so dyld aborts at launch on iOS <= 17 with
+      # "Library not loaded: /System/Library/Frameworks/SwiftUICore.framework/SwiftUICore".
+      # Weak-linking makes dyld tolerate its absence on iOS 17 devices (e.g. iPhone 12 / 17.5.1).
+      - name: Weak-link SwiftUICore for iOS 17 compatibility
+        run: |
+          cat > "$RUNNER_TEMP/weak-framework.xcconfig" <<'XCCONFIG'
+          OTHER_LDFLAGS = $(inherited) -weak_framework SwiftUICore
+          XCCONFIG
+          echo "=== xcconfig ==="
+          cat "$RUNNER_TEMP/weak-framework.xcconfig"
+
       - name: Archive signed (cloud automatic signing)
         if: env.APP_STORE_CONNECT_API_KEY != ''
         env:
@@ -280,6 +293,7 @@ jobs:
                  -sdk iphoneos \
                  -destination "generic/platform=iOS" \
                  -archivePath "$ARCHIVE" \
+                 -xcconfig "$RUNNER_TEMP/weak-framework.xcconfig" \
                  -allowProvisioningUpdates \
                  -authenticationKeyPath "$ASC_KEY_PATH" \
                  -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
