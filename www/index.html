@@ -98,7 +98,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   <div id="status"></div>
   <div id="pages"></div>
 </main>
-<footer>Fillable PDF prototype · Files are processed locally in your browser · Not a legally binding e-signature service</footer>
+<footer>Fillable PDF · Files are processed locally on this device · Not a legally binding e-signature service</footer>
 
 <div class="modal-back" id="sigModal">
   <div class="modal">
@@ -116,33 +116,32 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <div class="modal-back" id="payModal">
   <div class="modal">
     <h3>You've used your 3 free exports</h3>
-    <p>Upgrade to keep filling and signing unlimited PDFs, save your signature, and reuse form templates.</p>
+    <p>Unlock unlimited exports with a single one-time purchase. No subscription, no account.</p>
     <div class="price">
-      <div><b>$2.99</b><span>per month</span></div>
-      <div><b>$19.99</b><span>per year</span></div>
-      <div><b>$29.99</b><span>lifetime</span></div>
+      <div><b>$14.99</b><span>one-time · unlimited exports</span></div>
     </div>
     <div class="row">
-      <button type="button" id="payReset">Reset demo counter</button>
       <button type="button" id="payClose">Maybe later</button>
-      <button type="button" id="payUpgrade" class="primary">Upgrade (placeholder)</button>
+      <button type="button" id="payUpgrade" class="primary">Unlock for $14.99</button>
     </div>
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="vendor/pdf.min.js"></script>
+<script src="vendor/pdf-lib.min.js"></script>
 <script>
 "use strict";
-/* Fillable PDF — web prototype, Capacitor-ready (single file in www/).
-   Rendering: pdf.js (CDN). Export: pdf-lib (CDN), fields drawn onto the
-   original PDF bytes. Everything runs locally; no upload. */
+/* Fillable PDF (single file in www/).
+   Rendering: pdf.js 3.11.174 vendored in www/vendor/ (offline).
+   Export: pdf-lib 1.17.1 vendored; native save/share via Capacitor
+   Filesystem+Share when in the app, browser download on the web.
+   Everything runs locally; no upload. */
 var FREE_EXPORTS = 3;
 var QUOTA_KEY = "fillablePdf.exportsUsed";
 var pdfjsLib = window["pdfjs-dist/build/pdf"];
 if (pdfjsLib) {
   pdfjsLib.GlobalWorkerOptions.workerSrc =
-    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    "vendor/pdf.worker.min.js";
 }
 
 var state = {
@@ -496,22 +495,53 @@ function exportPdf() {
       return Promise.all(jobs).then(function () { return doc.save(); });
     });
   }).then(function (outBytes) {
-    var blob = new Blob([outBytes], { type: "application/pdf" });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement("a");
-    a.href = url;
-    a.download = state.fileName.replace(/\.pdf$/i, "") + "-filled.pdf";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    var outName = state.fileName.replace(/\.pdf$/i, "") + "-filled.pdf";
+    return saveExport(outBytes, outName);
+  }).then(function (how) {
     localStorage.setItem(QUOTA_KEY, String(exportsUsed() + 1));
     renderQuota();
-    setStatus("Done — your filled PDF was downloaded. " +
+    setStatus("Done — your filled PDF was " + how + ". " +
       Math.max(0, FREE_EXPORTS - exportsUsed()) + " free export(s) left.");
   }).catch(function (err) {
     setStatus("Export failed: " + (err && err.message ? err.message : err), true);
   });
+}
+
+/* ---------- save: native Filesystem+Share in app, download on web ---------- */
+function bytesToBase64(bytes) {
+  var bin = "", CHUNK = 0x8000;
+  for (var i = 0; i < bytes.length; i += CHUNK) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+  }
+  return btoa(bin);
+}
+function saveExport(outBytes, outName) {
+  var Cap = window.Capacitor;
+  var plugins = Cap && Cap.Plugins;
+  if (Cap && Cap.isNativePlatform && Cap.isNativePlatform() &&
+      plugins && plugins.Filesystem && plugins.Share) {
+    return plugins.Filesystem.writeFile({
+      path: outName,
+      data: bytesToBase64(outBytes),
+      directory: "CACHE"
+    }).then(function (res) {
+      return plugins.Share.share({
+        title: outName,
+        files: [res.uri],
+        dialogTitle: "Save or send your filled PDF"
+      });
+    }).then(function () { return "saved — pick where to keep or send it"; });
+  }
+  var blob = new Blob([outBytes], { type: "application/pdf" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = outName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  return Promise.resolve("downloaded");
 }
 
 /* ---------- wiring ---------- */
@@ -548,18 +578,14 @@ function init() {
 
   $("payClose").addEventListener("click", function () { $("payModal").classList.remove("open"); });
   $("payUpgrade").addEventListener("click", function () {
-    setStatus("Upgrade is a placeholder in this prototype — wire StoreKit / Play Billing here.");
+    // TODO before paid launch: wire StoreKit / Play Billing product
+    // com.zuime.fillablepdf.unlock ($14.99 non-consumable) here.
+    setStatus("In-app purchase is not available in this build yet.");
     $("payModal").classList.remove("open");
-  });
-  $("payReset").addEventListener("click", function () {
-    localStorage.removeItem(QUOTA_KEY);
-    renderQuota();
-    $("payModal").classList.remove("open");
-    setStatus("Demo counter reset. 3 free exports restored.");
   });
 
   if (!pdfjsLib || !window.PDFLib) {
-    setStatus("Libraries failed to load — check your connection and reload.", true);
+    setStatus("Libraries failed to load — please reinstall the app.", true);
   }
 }
 document.addEventListener("DOMContentLoaded", init);
