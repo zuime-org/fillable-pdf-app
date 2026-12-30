@@ -105,6 +105,10 @@ jobs:
       - name: Sync web assets
         run: npx cap sync android
 
+      - name: Enable "Open with..." PDF handling
+        run: python3 scripts/enable_open_with.py android
+        shell: bash
+
       # Fail loudly if the native ASR plugin did not register;
       # otherwise the app silently falls back to WebView speech
       # recognition, which does not work on device.

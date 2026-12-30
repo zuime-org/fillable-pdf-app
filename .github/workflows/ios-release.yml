@@ -100,6 +100,13 @@ jobs:
       - name: Sync web assets
         run: npx cap sync ios
 
+      # Register PDF document type (com.adobe.pdf) and install the
+      # .onOpenURL handler so the app appears in the iOS "Open with..."
+      # / WeChat share sheet and loads the shared PDF into the editor.
+      - name: Enable "Open with..." PDF handling
+        run: python3 scripts/enable_open_with.py ios
+        shell: bash
+
       # App Store Connect asks for an export-compliance declaration on
       # every uploaded IPA, otherwise TestFlight shows "Missing Export
       # Compliance Documentation" and blocks distribution. This app uses

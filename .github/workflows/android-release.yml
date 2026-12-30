@@ -75,6 +75,10 @@ jobs:
       - name: Sync web assets
         run: npx cap sync android
 
+      - name: Enable "Open with..." PDF handling
+        run: python3 scripts/enable_open_with.py android
+        shell: bash
+
       - name: Add Play Billing permission (if IAP plugin used)
         run: |
           if [ -d node_modules/@capgo/native-purchases ]; then

@@ -105,6 +105,12 @@ jobs:
       - name: Sync web assets
         run: npx cap sync android
 
+      # Register PDF document type + native handler so the app appears in
+      # the share sheet / 'Open with...' and loads the shared PDF.
+      - name: Enable "Open with..." PDF handling
+        run: python3 scripts/enable_open_with.py android
+        shell: bash
+
       - name: Add Play Billing permission (if IAP plugin used)
         run: |
           if [ -d node_modules/@capgo/native-purchases ]; then

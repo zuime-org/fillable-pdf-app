@@ -284,6 +284,23 @@ function openFile(file) {
   });
 }
 
+/* ---------- opened via iOS/Android share sheet ("Open with...") ----------
+   Native reads the shared file:// or content:// URI, base64-encodes it,
+   and calls this global function. Always returns true so native stops
+   retrying; errors are surfaced in the status line instead. */
+window.__fillablePdfOpenExternal = function (name, b64) {
+  try {
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var f = new File([bytes], name || "document.pdf", { type: "application/pdf" });
+    openFile(f);
+  } catch (e) {
+    setStatus("Could not open shared PDF: " + (e && e.message ? e.message : e), true);
+  }
+  return true;
+};
+
 function renderAllPages() {
   var container = $("pages");
   container.innerHTML = "";
