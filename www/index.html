@@ -637,7 +637,7 @@ function exportPdf() {
   if (!state.pdfBytes) { setStatus("Open a PDF first.", true); return; }
   if (state.fields.length === 0) { setStatus("Add at least one field before exporting.", true); return; }
   if (!isUnlocked() && exportsUsed() >= FREE_EXPORTS) {
-    loadPrice();
+    loadPrice(); refreshEntitlement();
     $("payModal").classList.add("open");
     return;
   }
@@ -771,14 +771,17 @@ function init() {
   $("payClose").addEventListener("click", function () { $("payModal").classList.remove("open"); });
   $("payUpgrade").addEventListener("click", buyUnlock);
   $("payRestore").addEventListener("click", restoreUnlock);
-  refreshEntitlement();
-  loadPrice();
+  // Do NOT call native IAP on launch: a billing-plugin fault must
+  // never crash startup. Entitlement/price load lazily when the
+  // paywall opens (exportPdf -> loadPrice, buy/restore refresh).
+  setTimeout(function(){ try{ refreshEntitlement(); }catch(e){} }, 3000);
 
   if (!pdfjsLib || !window.PDFLib) {
     setStatus("Libraries failed to load — please reinstall the app.", true);
   }
 }
-document.addEventListener("DOMContentLoaded", init);
+window.addEventListener("error", function(e){ try{ setStatus("Error: "+(e.message||e.type), true); }catch(_){} });
+document.addEventListener("DOMContentLoaded", function(){ try{ init(); }catch(e){ setStatus("Startup error: "+(e&&e.message?e.message:e), true); } });
 </script>
 </body>
 </html>
