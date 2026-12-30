@@ -1,0 +1,118 @@
+name: iOS Crash Report
+
+# Fetch symbolicated TestFlight crash logs directly from App Store Connect
+# using the ASC API key already stored in organization secrets.
+# Trigger: push tag ios-crashdiag* (or manual dispatch).
+# No Mac, no device, no manual log export needed.
+on:
+  push:
+    tags:
+      - "ios-crashdiag*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fetch-crashes:
+    name: Fetch TestFlight crash logs from ASC
+    runs-on: ubuntu-latest
+    env:
+      APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+    steps:
+      - name: Write ASC API key
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          KEY="$RUNNER_TEMP/keys/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
+          if printf '%s' "$APP_STORE_CONNECT_API_KEY" | grep -q "BEGIN PRIVATE KEY"; then
+            printf '%s\n' "$APP_STORE_CONNECT_API_KEY" > "$KEY"
+          else
+            printf '%s' "$APP_STORE_CONNECT_API_KEY" | base64 -d > "$KEY"
+          fi
+          chmod 600 "$KEY"
+          echo "ASC_KEY_PATH=$KEY" >> "$GITHUB_ENV"
+
+      - name: Query beta crash submissions and crash logs
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, pathlib, subprocess, sys, time, urllib.request, urllib.error
+
+          def b64u(b):
+              return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+          def der_len(buf, i):
+              first = buf[i]; i += 1
+              if first & 0x80:
+                  n = first & 0x7f
+                  return int.from_bytes(buf[i:i+n], "big"), i + n
+              return first, i
+
+          key_id = os.environ["APP_STORE_CONNECT_KEY_ID"]
+          issuer = os.environ["APP_STORE_CONNECT_ISSUER_ID"]
+          key_path = os.environ["ASC_KEY_PATH"]
+          now = int(time.time())
+          header = b64u(json.dumps({"alg": "ES256", "typ": "JWT", "kid": key_id}, separators=(",", ":")).encode())
+          payload = b64u(json.dumps({"iss": issuer, "iat": now, "exp": now + 1200, "aud": "appstoreconnect-v1"}, separators=(",", ":")).encode())
+          signing_input = f"{header}.{payload}".encode()
+          der = subprocess.check_output(["openssl", "dgst", "-sha256", "-sign", key_path], input=signing_input)
+          assert der[0] == 0x30, "unexpected DER"
+          _, p = der_len(der, 1)
+          assert der[p] == 0x02
+          rlen, p = der_len(der, p + 1)
+          r = der[p:p+rlen]; p += rlen
+          assert der[p] == 0x02
+          slen, p = der_len(der, p + 1)
+          s = der[p:p+slen]
+          raw = (r.lstrip(b"\x00") or b"\x00").rjust(32, b"\x00") + (s.lstrip(b"\x00") or b"\x00").rjust(32, b"\x00")
+          token = f"{header}.{payload}.{b64u(raw)}"
+
+          def api(path):
+              req = urllib.request.Request("https://api.appstoreconnect.apple.com" + path,
+                                           headers={"Authorization": "Bearer " + token})
+              try:
+                  with urllib.request.urlopen(req, timeout=40) as resp:
+                      return json.loads(resp.read().decode("utf-8"))
+              except urllib.error.HTTPError as e:
+                  print(f"ASC API GET {path} -> {e.code}: {e.read().decode('utf-8','replace')[:500]}")
+                  return {}
+
+          out = pathlib.Path("crash-reports")
+          out.mkdir(exist_ok=True)
+
+          apps = api("/v1/apps?filter[bundleId]=com.zuime.fillablepdf")
+          app_list = apps.get("data", [])
+          print("apps:", [(a["id"], a["attributes"].get("name")) for a in app_list])
+          if not app_list:
+              print("::warning::App with bundleId com.zuime.fillablepdf not found")
+              sys.exit(0)
+          app_id = app_list[0]["id"]
+
+          subs = api(f"/v1/apps/{app_id}/betaFeedbackCrashSubmissions?sort=-createdDate&limit=50")
+          items = subs.get("data", [])
+          print("betaFeedbackCrashSubmissions:", len(items))
+          (out / "submissions.json").write_text(json.dumps(subs, indent=2), encoding="utf-8")
+          if not items:
+              print("::notice::No beta feedback crash submissions yet (testers must send crash via TestFlight feedback).")
+              sys.exit(0)
+
+          for i, sub in enumerate(items[:10]):
+              sid = sub["id"]
+              a = sub.get("attributes", {})
+              print(f"--- submission {i+1}: id={sid} created={a.get('createdDate')} device={a.get('deviceModel')} os={a.get('osVersion')} uptime={a.get('appUptimeInMilliseconds')}ms")
+              log = api(f"/v1/betaFeedbackCrashSubmissions/{sid}/crashLog?fields[betaCrashLogs]=logText")
+              data = log.get("data") or {}
+              text = (data.get("attributes") or {}).get("logText") or ""
+              (out / f"crash-{i+1}-{sid}.txt").write_text(text, encoding="utf-8")
+              lines = text.splitlines()
+              print(f"    logText lines={len(lines)}")
+              for l in lines[:60]:
+                  print("    ", l[:260])
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: testflight-crash-logs
+          path: crash-reports/*
+          if-no-files-found: warn
