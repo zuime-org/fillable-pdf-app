@@ -215,6 +215,9 @@ main{max-width:980px;padding:18px 16px 72px}
   <button type="button" id="deleteSelectedBtn" disabled title="Delete selected fields">⌫ Delete selected</button>
   <button type="button" id="alignLeftBtn" disabled title="Align selected fields to the left">⇤ Align left</button>
   <button type="button" id="alignTopBtn" disabled title="Align selected fields to the top">⇡ Align top</button>
+  <button type="button" id="distributeHBtn" disabled title="Distribute fields evenly horizontally">↔ Equal spacing</button>
+  <button type="button" id="distributeVBtn" disabled title="Distribute fields evenly vertically">↕ Equal spacing</button>
+  <button type="button" id="gridSnapBtn" aria-pressed="false" title="Toggle grid snapping">▦ Grid: off</button>
   <button type="button" id="nudgeLeftBtn" disabled title="Move selected fields left">←</button>
   <button type="button" id="nudgeRightBtn" disabled title="Move selected fields right">→</button>
   <button type="button" id="nudgeUpBtn" disabled title="Move selected fields up">↑</button>
@@ -791,7 +794,7 @@ function refreshFieldSelection() {
   updateSelectedFieldControls();
   var del=$("deleteSelectedBtn");
   if(del) del.disabled=!ids.length;
-  ["alignLeftBtn","alignTopBtn","nudgeLeftBtn","nudgeRightBtn","nudgeUpBtn","nudgeDownBtn"].forEach(function(id){var button=$(id);if(button)button.disabled=ids.length<2;});
+  ["alignLeftBtn","alignTopBtn","distributeHBtn","distributeVBtn","nudgeLeftBtn","nudgeRightBtn","nudgeUpBtn","nudgeDownBtn"].forEach(function(id){var button=$(id);if(button)button.disabled=ids.length<2;});
 }
 function selectField(id) {
   state.selectedIds=id==null?[]:[id];
@@ -811,6 +814,32 @@ function toggleMultiSelectMode() {
   if(!state.multiSelectMode && selectedFieldIds().length>1) selectField(state.selectedId);
   setStatus(state.multiSelectMode?"Multi-select enabled. Tap fields to add or remove them from the selection.":"Multi-select disabled.");
 }
+function distributeSelectedFields(axis) {
+  var ids=selectedFieldIds().slice();
+  var fields=state.fields.filter(function(field){return ids.indexOf(field.id)!==-1;});
+  if(fields.length<3)return;
+  fields.sort(function(a,b){return axis==="x"?a.x-b.x:a.y-b.y;});
+  var first=fields[0],last=fields[fields.length-1];
+  var start=axis==="x"?first.x:first.y;
+  var end=axis==="x"?last.x:last.y;
+  var span=(axis==="x"?last.w:last.h);
+  var available=end-start-span;
+  var total=fields.slice(1,-1).reduce(function(sum,field){return sum+(axis==="x"?field.w:field.h);},0);
+  var gap=(available-total)/(fields.length-1);
+  if(gap<0){setStatus("Fields are too large to distribute without overlap.",true);return;}
+  recordUndo();
+  var cursor=start;
+  fields.forEach(function(field,index){
+    if(index===0){cursor=(axis==="x"?field.x+field.w:field.y+field.h);return;}
+    if(index===fields.length-1)return;
+    if(axis==="x"){field.x=cursor+gap;cursor=field.x+field.w;}
+    else{field.y=cursor+gap;cursor=field.y+field.h;}
+  });
+  fields.forEach(function(field){var el=fieldEl(field.id);if(el){el.style.left=field.x*100+"%";el.style.top=field.y*100+"%";}});
+  scheduleDraftSave();
+  setStatus("Distributed "+fields.length+" fields with equal gaps.");
+}
+
 function transformSelectedFields(mode) {
   var ids=selectedFieldIds().slice();
   var fields=state.fields.filter(function(field){return ids.indexOf(field.id)!==-1;});
@@ -907,8 +936,11 @@ function makeDraggable(el, handle, field, overlay) {
     function move(e) {
       if (state.pinching) return;
       e.preventDefault();
-      field.x = Math.min(Math.max(origX + (e.clientX - startX) / rect.width, 0), 1 - field.w);
-      field.y = Math.min(Math.max(origY + (e.clientY - startY) / rect.height, 0), 1 - field.h);
+      var nextX=origX+(e.clientX-startX)/rect.width;
+      var nextY=origY+(e.clientY-startY)/rect.height;
+      if(state.gridSnap){nextX=Math.round(nextX*100)/100;nextY=Math.round(nextY*100)/100;}
+      field.x=Math.min(Math.max(nextX,0),1-field.w);
+      field.y=Math.min(Math.max(nextY,0),1-field.h);
       el.style.left = field.x * 100 + "%";
       el.style.top = field.y * 100 + "%";
     }
@@ -1814,6 +1846,9 @@ function init() {
   $("deleteSelectedBtn").addEventListener("click", deleteSelectedFields);
   $("alignLeftBtn").addEventListener("click", function(){transformSelectedFields("left");});
   $("alignTopBtn").addEventListener("click", function(){transformSelectedFields("top");});
+  $("distributeHBtn").addEventListener("click", function(){distributeSelectedFields("x");});
+  $("distributeVBtn").addEventListener("click", function(){distributeSelectedFields("y");});
+  $("gridSnapBtn").addEventListener("click", function(){state.gridSnap=!state.gridSnap;this.setAttribute("aria-pressed",String(state.gridSnap));this.classList.toggle("active",state.gridSnap);this.textContent=state.gridSnap?"▦ Grid: on":"▦ Grid: off";setStatus(state.gridSnap?"Grid snapping enabled (1% page increments).":"Grid snapping disabled.");});
   $("nudgeLeftBtn").addEventListener("click", function(){transformSelectedFields("left-nudge");});
   $("nudgeRightBtn").addEventListener("click", function(){transformSelectedFields("right-nudge");});
   $("nudgeUpBtn").addEventListener("click", function(){transformSelectedFields("up-nudge");});
