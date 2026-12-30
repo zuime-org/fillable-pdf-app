@@ -176,6 +176,9 @@ main{max-width:980px;padding:18px 16px 72px}
 .modal-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:14px}
 @media(max-width:600px){.ocr-review-modal{padding:16px}.modal-actions button{flex:1;min-height:44px}}
 
+.field.required-field{border-style:solid;border-color:#d97706}
+.field .required-mark{position:absolute;right:2px;top:-13px;color:#b45309;font-size:18px;font-weight:800;line-height:1;z-index:3;pointer-events:none;text-shadow:0 1px #fff}
+.field.required-missing{border:2px solid #dc2626!important;background:rgba(220,38,38,.12)!important;box-shadow:0 0 0 3px rgba(220,38,38,.14)}
 </style>
 </head>
 <body>
@@ -682,6 +685,14 @@ function drawField(field) {
   el.style.top = field.y * 100 + "%";
   el.style.width = field.w * 100 + "%";
   el.style.height = field.h * 100 + "%";
+  if (field.required) {
+    el.classList.add("required-field");
+    var requiredMark=document.createElement("span");
+    requiredMark.className="required-mark";
+    requiredMark.textContent="*";
+    requiredMark.title="Required field";
+    el.appendChild(requiredMark);
+  }
 
   var grip = document.createElement("div");
   grip.className = "grip";
@@ -785,7 +796,7 @@ function makeDraggable(el, handle, field, overlay) {
 var undoStack = [], redoStack = [];
 function cloneFields(list) {
   return list.map(function (f) {
-    return { id:f.id, page:f.page, type:f.type, x:f.x, y:f.y, w:f.w, h:f.h, value:f.value };
+    return { id:f.id, page:f.page, type:f.type, x:f.x, y:f.y, w:f.w, h:f.h, value:f.value, required:!!f.required };
   });
 }
 function recordUndo() {
@@ -898,7 +909,7 @@ function restoreLocalDraft() {
       var id = Number(field.id);
       if (!Number.isInteger(id) || id < 1) id = maxId + 1;
       maxId = Math.max(maxId, id);
-      restored.push({id:id,page:field.page,type:field.type,x:field.x,y:field.y,w:field.w,h:field.h,value:field.value});
+      restored.push({id:id,page:field.page,type:field.type,x:field.x,y:field.y,w:field.w,h:field.h,value:field.value,required:field.required===true});
     });
     state.fields = restored;
     nextId = maxId + 1;
@@ -957,7 +968,8 @@ function detectPdfFields() {
                 page:n, type:type,
                 x:left / viewport.width, y:top / viewport.height,
                 w:width / viewport.width, h:height / viewport.height,
-                value:type === "checkbox" ? (value && value !== "Off" ? "checked" : "") : value
+                value:type === "checkbox" ? (value && value !== "Off" ? "checked" : "") : value,
+                required:!!(Number(annotation.fieldFlags || 0) & 2)
               });
             });
           });
@@ -1475,9 +1487,33 @@ function loadViewports(bytes) {
     return chain.then(function () { return viewports; });
   });
 }
+function validateRequiredFields() {
+  var missing=state.fields.filter(function(field) {
+    if (!field.required) return false;
+    if (field.type==="checkbox") return field.value!=="checked";
+    return typeof field.value!=="string" || !field.value.trim();
+  });
+  document.querySelectorAll(".field.required-missing").forEach(function(el){el.classList.remove("required-missing");});
+  if (!missing.length) return true;
+  missing.forEach(function(field) {
+    var el=fieldEl(field.id);
+    if(el) el.classList.add("required-missing");
+  });
+  var first=missing[0], target=fieldEl(first.id);
+  if(target) {
+    target.scrollIntoView({behavior:"smooth",block:"center"});
+    var input=target.querySelector("input");
+    if(input) setTimeout(function(){input.focus();},250);
+    else selectField(first.id);
+  }
+  setStatus(missing.length+" required field(s) still need attention. Complete the highlighted fields before exporting.",true);
+  return false;
+}
+
 function exportPdf() {
   if (!state.pdfBytes) { setStatus("Open a PDF first.", true); return; }
   if (state.fields.length === 0) { setStatus("Add at least one field before exporting.", true); return; }
+  if (!validateRequiredFields()) return;
   if (!isUnlocked() && exportsUsed() >= FREE_EXPORTS) {
     loadPrice(); refreshEntitlement();
     $("payModal").classList.add("open");
