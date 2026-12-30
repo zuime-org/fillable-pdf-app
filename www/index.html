@@ -150,6 +150,11 @@ main{max-width:980px;padding:18px 16px 72px}
  #detectBtn{order:2;flex:1 1 calc(50% - 7px);min-height:46px;padding:8px 5px;font-size:12px}
 }
 
+
+#suggestBtn{border:1px solid #c7d7f5;background:#f7faff;color:#274d91;font-weight:650}
+#suggestBtn:disabled{opacity:.55;cursor:wait}
+@media(max-width:700px){#suggestBtn{order:3;flex:1 1 calc(50% - 7px);min-height:44px;padding:8px 5px;font-size:12px}}
+
 </style>
 </head>
 <body>
@@ -170,6 +175,7 @@ main{max-width:980px;padding:18px 16px 72px}
   <button type="button" data-tool="checkbox">＋ Checkbox</button>
   <button type="button" data-tool="signature">✎ Signature</button>
   <button type="button" id="detectBtn" title="Find existing PDF form controls">✧ Detect fields</button>
+  <button type="button" id="suggestBtn" title="Suggest fields from printed PDF labels">⌕ Suggest fields</button>
   <div class="spacer"></div>
   <span id="zoomBar"><button type="button" id="zoomOut" aria-label="Zoom out">−</button><span id="zoomPct">100%</span><button type="button" id="zoomIn" aria-label="Zoom in">＋</button></span>
 <button type="button" id="undoBtn" disabled aria-label="Undo">↶ Undo</button>
@@ -956,6 +962,78 @@ function detectPdfFields() {
   });
 }
 
+
+/* ---------- suggest fields from selectable PDF text labels ----------
+   This is a text-layout heuristic, not OCR. It can find labels in digitally
+   generated PDFs but cannot read image-only/scanned pages. Review suggestions. */
+function suggestPrintedFields() {
+  if (!state.pdfDoc) { setStatus("Open a PDF first.", true); return; }
+  var button = $("suggestBtn");
+  if (button) button.disabled = true;
+  setStatus("Looking for printed form labels…");
+  var suggestions = [];
+  var labelPattern = /^(?:first\s+name|last\s+name|full\s+name|name|date\s+of\s+birth|date|dob|age|school|address|city|state|zip(?:\s+code)?|postal\s+code|phone|mobile(?:\s+phone)?|email(?:\s+address)?|parent(?:\s*\/\s*guardian)?|emergency\s+contact|allergies|medication|company|title|signature)\s*:?$/i;
+  var chain = Promise.resolve();
+  for (var pageNum = 1; pageNum <= state.pdfDoc.numPages; pageNum++) {
+    (function(n) {
+      chain = chain.then(function() {
+        return state.pdfDoc.getPage(n).then(function(page) {
+          var viewport = page.getViewport({scale:1});
+          return page.getTextContent().then(function(content) {
+            (content.items || []).forEach(function(item) {
+              if (!item || typeof item.str !== "string" || !item.str.trim()) return;
+              var label = item.str.trim().replace(/\s+/g," ");
+              if (label.length > 42 || !labelPattern.test(label)) return;
+              var tx = item.transform || [];
+              if (tx.length < 6) return;
+              var point = viewport.convertToViewportPoint(tx[4],tx[5]);
+              var fontHeight = Math.max(9,Math.min(30,Math.abs(tx[3] || tx[0] || 12)));
+              var labelWidth = Math.max(8,Math.min(viewport.width * 0.65,Math.abs(item.width || label.length * fontHeight * 0.48)));
+              var left = point[0] + labelWidth + 7;
+              var top = point[1] - fontHeight * 1.08;
+              var height = Math.max(16,fontHeight * 1.35);
+              var width = Math.min(viewport.width * 0.34, viewport.width - left - 12);
+              if (width < 48 || top < 0 || top + height > viewport.height) return;
+              suggestions.push({page:n,type:/^date|dob|date of birth/i.test(label)?"date":"text",
+                x:left/viewport.width,y:top/viewport.height,w:width/viewport.width,h:height/viewport.height,value:""});
+            });
+          });
+        });
+      });
+    })(pageNum);
+  }
+  chain.then(function() {
+    var added=[];
+    suggestions.forEach(function(candidate) {
+      var duplicate=state.fields.some(function(current) {
+        return current.page===candidate.page &&
+          Math.abs(current.x-candidate.x)<0.025 &&
+          Math.abs(current.y-candidate.y)<0.018;
+      }) || added.some(function(current) {
+        return current.page===candidate.page &&
+          Math.abs(current.x-candidate.x)<0.025 &&
+          Math.abs(current.y-candidate.y)<0.018;
+      });
+      if (!duplicate) added.push(candidate);
+    });
+    if (added.length) {
+      recordUndo();
+      added.forEach(function(candidate) {
+        candidate.id=nextId++;
+        state.fields.push(candidate);
+        drawField(candidate);
+      });
+      updateFieldProgress();
+      scheduleDraftSave();
+    }
+    setStatus(added.length
+      ? "Suggested " + added.length + " field(s) beside printed labels. These are heuristic suggestions—review and reposition them before export."
+      : "No supported printed labels found. This works with selectable PDF text, not scanned/image-only pages; use manual fields or OCR in a future version.");
+  }).catch(function(err) {
+    setStatus("Could not suggest fields: " + (err && err.message ? err.message : err),true);
+  }).then(function(){ if(button) button.disabled=false; });
+}
+
 /* ---------- signature pad ---------- */
 var sigCtx = null, sigDrawing = false, sigHasInk = false;
 function openSignaturePad() {
@@ -1231,6 +1309,7 @@ function init() {
     b.addEventListener("click", function () { setTool(b.dataset.tool); });
   });
   $("detectBtn").addEventListener("click", detectPdfFields);
+  $("suggestBtn").addEventListener("click", suggestPrintedFields);
   $("clearBtn").addEventListener("click", function () {
     if (state.fields.length) recordUndo();
     state.fields = [];
