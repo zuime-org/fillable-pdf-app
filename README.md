@@ -23,16 +23,30 @@ Edit `www/index.html`, then re-run `npx cap sync`.
 
 ## CI (GitHub Actions)
 
-`.github/workflows/build.yml` runs on every push:
+Four workflows under `.github/workflows/`:
 
-- **Android** (ubuntu): `npm ci` → `cap add android` if missing →
-  `cap sync android` → `./gradlew assembleDebug` →
-  uploads `fillable-pdf-debug-apk` artifact (installable debug APK).
-- **iOS** (macos): `npm ci` → `cap add ios` if missing →
-  `cap sync ios` → unsigned `xcodebuild` →
-  uploads `fillable-pdf-ios-unsigned` artifact.
-  This only proves the project compiles; an unsigned build cannot
-  be installed on a device or submitted to the App Store.
+- **Android Build** (`android-build.yml`, push to `main` / manual):
+  `npm ci` → `cap add android` if missing → `cap sync android` →
+  `./gradlew assembleDebug` → uploads `fillable-pdf-debug-apk`
+  artifact (installable debug APK).
+- **Android Release** (`android-release.yml`, tag `android-v*` / manual):
+  signed AAB → Play internal draft.
+- **iOS Build** (`ios-build.yml`, manual only): `npm ci` →
+  `cap add ios` if missing → `cap sync ios` → unsigned `xcodebuild` →
+  uploads `fillable-pdf-ios-unsigned` artifact. This only proves the
+  project compiles; an unsigned build cannot be installed on a device
+  or submitted to the App Store.
+- **iOS Release** (`ios-release.yml`, tag `ios-v*` / manual): signed
+  IPA → TestFlight via App Store Connect API cloud automatic signing,
+  plus a GitHub Release with the artifact.
+- **iOS Runner Retry** (`ios-runner-retry.yml`): auto-retries macOS
+  jobs abandoned in queue by GitHub (runner capacity drop); up to 3
+  attempts.
+
+Both iOS jobs run on `macos-26-intel` rather than `macos-latest`
+(arm64): the arm64 macOS runner pool intermittently cancels queued
+jobs after ~15 min without ever assigning a runner. Intel macOS still
+builds arm64 iOS apps with Xcode.
 
 Native `android/` and `ios/` folders are gitignored and generated
 in CI. Once signing/store settings are configured, commit them
