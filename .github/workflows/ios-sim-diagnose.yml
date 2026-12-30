@@ -1,0 +1,122 @@
+name: iOS Simulator Diagnose
+
+# Reproduce an iOS launch crash on a hosted macOS runner without a real device:
+# build Debug for iphonesimulator, boot an iPhone simulator, install + launch,
+# then dump the symbolicated .ips crash report and simulator syslog.
+# Trigger: push tag ios-simdiag* (or manual dispatch).
+on:
+  push:
+    tags:
+      - "ios-simdiag*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sim-diagnose:
+    name: Build & launch in iOS Simulator
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Runner info
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun simctl list devices available | head -40
+
+      - name: Install dependencies & sync iOS
+        run: |
+          npm ci
+          if [ ! -d ios ]; then npx cap add ios; fi
+          npx cap sync ios
+
+      - name: Detect Xcode project
+        run: |
+          if [ -d ios/App/App.xcworkspace ]; then
+            echo "XCODE_PROJ=-workspace ios/App/App.xcworkspace" >> "$GITHUB_ENV"
+          elif [ -d ios/App/App.xcodeproj ]; then
+            echo "XCODE_PROJ=-project ios/App/App.xcodeproj" >> "$GITHUB_ENV"
+          else
+            echo "::error::No ios/App/App.xcodeproj or App.xcworkspace"
+            exit 1
+          fi
+
+      - name: Build Debug for Simulator
+        run: |
+          xcodebuild $XCODE_PROJ \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+          ls -la build/sim/Build/Products/Debug-iphonesimulator/
+
+      - name: Boot simulator, install & launch
+        run: |
+          set -uo pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys
+          d=json.load(sys.stdin)
+          for rt, devs in d["devices"].items():
+              for x in devs:
+                  if x.get("isAvailable") and x.get("name","").startswith("iPhone"):
+                      print(x["udid"]); sys.exit(0)
+          sys.exit("no available iPhone simulator")
+          ')
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          echo "Using simulator $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          APP="build/sim/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun simctl install "$UDID" "$APP"
+
+          mkdir -p simdiag
+          # Stream simulator syslog while launching
+          xcrun simctl spawn "$UDID" log stream --level debug --style compact > simdiag/syslog.txt 2>&1 &
+          LOGPID=$!
+          sleep 2
+          echo "=== launch output ===" | tee simdiag/launch.txt
+          xcrun simctl launch "$UDID" com.zuime.fillablepdf 2>&1 | tee -a simdiag/launch.txt || true
+          sleep 10
+          echo "=== process state ===" | tee -a simdiag/launch.txt
+          xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i fillablepdf | tee -a simdiag/launch.txt || true
+          kill "$LOGPID" 2>/dev/null || true
+
+      - name: Collect crash reports
+        run: |
+          mkdir -p simdiag
+          echo "=== DiagnosticReports ==="
+          find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 2 -type f -name '*.ips' -print 2>/dev/null || true
+          # Copy any recent App crash reports
+          find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 2 -type f -name '*.ips' -exec cp {} simdiag/ \; 2>/dev/null || true
+          # Also try simctl diagnose sysdiagnose (contains crashes + logs)
+          xcrun simctl diagnose "$SIM_UDID" --no-archive 2>&1 | tail -20 || true
+          echo "=== simdiag files ==="
+          ls -lh simdiag
+          echo "=== crash report contents ==="
+          for f in simdiag/*.ips; do
+            [ -f "$f" ] || continue
+            echo "---------- $f ----------"
+            head -120 "$f"
+          done
+          echo "=== launch.txt ==="
+          cat simdiag/launch.txt
+          echo "=== syslog tail ==="
+          tail -80 simdiag/syslog.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-sim-diagnose
+          path: simdiag/*
+          if-no-files-found: warn
