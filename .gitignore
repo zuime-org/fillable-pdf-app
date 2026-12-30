@@ -3,6 +3,7 @@ node_modules/
 *.log
 
 # Capacitor native projects are generated in CI (cap add) until
-# signing/store config is committed deliberately.
-android/
-ios/
+# signing/store config is committed deliberately. Anchor to root so
+# native/ios and native/android source templates are not ignored.
+/android/
+/ios/
