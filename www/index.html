@@ -180,6 +180,8 @@ main{max-width:980px;padding:18px 16px 72px}
 .field .required-mark{position:absolute;right:2px;top:-13px;color:#b45309;font-size:18px;font-weight:800;line-height:1;z-index:3;pointer-events:none;text-shadow:0 1px #fff}
 .field.required-missing{border:2px solid #dc2626!important;background:rgba(220,38,38,.12)!important;box-shadow:0 0 0 3px rgba(220,38,38,.14)}
 #toolbar button:disabled{opacity:.42}
+#toolbar button[aria-pressed="true"]{background:#dbeafe;border-color:var(--accent);color:var(--accent-dark)}
+.field.selected{outline:2px solid var(--danger);outline-offset:1px}
 #toolbar button.active{background:#fff7ed;border-color:#d97706;color:#92400e}
 @media(max-width:700px){#toolbar{gap:6px;padding:8px}#toolbar button{min-height:40px;padding:7px 9px;font-size:12px}#toolbar .hint{font-size:11px}}
 </style>
@@ -209,6 +211,8 @@ main{max-width:980px;padding:18px 16px 72px}
   <span id="zoomBar"><button type="button" id="zoomOut" aria-label="Zoom out">−</button><span id="zoomPct">100%</span><button type="button" id="zoomIn" aria-label="Zoom in">＋</button></span>
 <button type="button" id="undoBtn" disabled aria-label="Undo">↶ Undo</button>
   <button type="button" id="redoBtn" disabled aria-label="Redo">↷ Redo</button>
+  <button type="button" id="multiSelectBtn" aria-pressed="false" title="Select multiple fields">☷ Multi-select</button>
+  <button type="button" id="deleteSelectedBtn" disabled title="Delete selected fields">⌫ Delete selected</button>
   <button type="button" id="duplicateFieldBtn" disabled title="Duplicate selected field">▣ Duplicate</button>
   <button type="button" id="requiredFieldBtn" disabled title="Toggle required on selected field">＊ Required</button>
   <button type="button" id="shrinkFieldBtn" disabled title="Make selected field narrower">− Width</button>
@@ -688,6 +692,9 @@ function drawField(field) {
   var el = document.createElement("div");
   el.className = "field " + field.type + "-field";
   el.dataset.id = String(field.id);
+  el.addEventListener("pointerdown",function(ev){
+    if(state.multiSelectMode && ev.target===el){ev.stopPropagation();toggleFieldSelection(field.id);}
+  },true);
   el.style.left = field.x * 100 + "%";
   el.style.top = field.y * 100 + "%";
   el.style.width = field.w * 100 + "%";
@@ -765,12 +772,49 @@ function updateSelectedFieldControls() {
   var required=$("requiredFieldBtn");
   if(required){required.textContent=field&&field.required?"＊ Required: on":"＊ Required";required.classList.toggle("active",!!(field&&field.required));}
 }
-function selectField(id) {
-  state.selectedId = id;
-  document.querySelectorAll(".field").forEach(function (el) {
-    el.classList.toggle("selected", parseInt(el.dataset.id, 10) === id);
+function selectedFieldIds() {
+  if (!Array.isArray(state.selectedIds)) state.selectedIds=[];
+  return state.selectedIds;
+}
+function refreshFieldSelection() {
+  var ids=selectedFieldIds();
+  document.querySelectorAll(".field").forEach(function(el) {
+    el.classList.toggle("selected",ids.indexOf(parseInt(el.dataset.id,10))!==-1);
   });
+  state.selectedId=ids.length?ids[ids.length-1]:null;
   updateSelectedFieldControls();
+  var del=$("deleteSelectedBtn");
+  if(del) del.disabled=!ids.length;
+}
+function selectField(id) {
+  state.selectedIds=[id];
+  refreshFieldSelection();
+}
+function toggleFieldSelection(id) {
+  var ids=selectedFieldIds(), index=ids.indexOf(id);
+  if(index===-1) ids.push(id); else ids.splice(index,1);
+  refreshFieldSelection();
+  setStatus(ids.length+" field(s) selected.");
+}
+function toggleMultiSelectMode() {
+  state.multiSelectMode=!state.multiSelectMode;
+  var button=$("multiSelectBtn");
+  button.setAttribute("aria-pressed",String(state.multiSelectMode));
+  button.classList.toggle("active",state.multiSelectMode);
+  if(!state.multiSelectMode && selectedFieldIds().length>1) selectField(state.selectedId);
+  setStatus(state.multiSelectMode?"Multi-select enabled. Tap fields to add or remove them from the selection.":"Multi-select disabled.");
+}
+function deleteSelectedFields() {
+  var ids=selectedFieldIds().slice();
+  if(!ids.length)return;
+  recordUndo();
+  state.fields=state.fields.filter(function(field){return ids.indexOf(field.id)===-1;});
+  ids.forEach(function(id){var el=fieldEl(id);if(el)el.remove();});
+  state.selectedIds=[];
+  refreshFieldSelection();
+  updateFieldProgress();
+  scheduleDraftSave();
+  setStatus("Deleted "+ids.length+" selected field(s).");
 }
 
 function duplicateSelectedField() {
@@ -1732,6 +1776,8 @@ function init() {
   });
   $("undoBtn").addEventListener("click", undoFields);
   $("redoBtn").addEventListener("click", redoFields);
+  $("multiSelectBtn").addEventListener("click", toggleMultiSelectMode);
+  $("deleteSelectedBtn").addEventListener("click", deleteSelectedFields);
   $("duplicateFieldBtn").addEventListener("click", duplicateSelectedField);
   $("requiredFieldBtn").addEventListener("click", toggleSelectedRequired);
   $("shrinkFieldBtn").addEventListener("click", function(){resizeSelectedField(-1);});
