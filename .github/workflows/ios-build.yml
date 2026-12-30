@@ -6,6 +6,12 @@ name: iOS Build
 on:
   workflow_dispatch:
 
+# Only one iOS check at a time: avoids piling up queued macOS jobs
+# when the hosted runner pool is under capacity pressure.
+concurrency:
+  group: ios-build
+  cancel-in-progress: false
+
 jobs:
   check:
     name: JS syntax check
@@ -56,7 +62,12 @@ jobs:
   ios:
     name: iOS unsigned build
     needs: check
-    runs-on: macos-latest
+    # Intel macOS pool has substantially more capacity than the arm64
+    # `macos-latest` pool, which GitHub has been dropping after ~15 min
+    # in queue ("not acquired by Runner of type hosted"). Xcode on
+    # macOS 26 Intel still builds arm64 iOS apps fine.
+    runs-on: macos-26-intel
+    timeout-minutes: 45
     env:
       APP_SLUG: fillable-pdf
     steps:
@@ -66,6 +77,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
+
+      - name: Runner info
+        run: |
+          sw_vers
+          xcodebuild -version
+          node -v
 
       - name: Install dependencies
         run: npm ci
@@ -136,10 +153,19 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             build
 
+      - name: Verify built app metadata
+        run: |
+          APP=build/ios/Build/Products/Debug-iphoneos/App.app
+          test -d "$APP" || { echo "::error::没有找到 $APP"; exit 1; }
+          for k in CFBundleIdentifier CFBundleName CFBundleShortVersionString CFBundleVersion MinimumOSVersion; do
+            printf '%-30s = ' "$k"
+            /usr/libexec/PlistBuddy -c "Print :$k" "$APP/Info.plist" || true
+          done
+
       - name: Package .app
         run: |
           cd build/ios/Build/Products/Debug-iphoneos
-          zip -r "$GITHUB_WORKSPACE/${APP_SLUG}-ios-unsigned.zip" App.app
+          zip -qry "$GITHUB_WORKSPACE/${APP_SLUG}-ios-unsigned.zip" App.app
 
       - name: Upload iOS build
         uses: actions/upload-artifact@v4

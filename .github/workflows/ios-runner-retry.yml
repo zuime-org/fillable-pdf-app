@@ -1,0 +1,38 @@
+name: iOS Runner Retry
+
+# GitHub's hosted macOS runner pool intermittently abandons a queued
+# job after ~15 min with no runner assigned (runner_id=0, zero steps,
+# "not acquired by Runner of type hosted"). Retry those jobs so a
+# transient capacity gap does not fail the whole iOS run.
+on:
+  workflow_run:
+    workflows: ["iOS Build", "iOS Release"]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry-unstarted:
+    name: Rerun jobs that never got a runner
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rerun abandoned macOS jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          ids=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
+            --jq '.jobs[] | select(.runner_id == 0 and (.steps | length) == 0 and (.conclusion == "cancelled" or .conclusion == "failure")) | .id')
+          if [ -z "$ids" ]; then
+            echo "No jobs abandoned without a runner; nothing to retry."
+            exit 0
+          fi
+          for id in $ids; do
+            echo "::notice::Retrying job $id (never acquired a runner)"
+            gh api -X POST "repos/$REPO/actions/jobs/$id/rerun" > /dev/null
+          done
