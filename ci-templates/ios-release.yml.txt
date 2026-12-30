@@ -202,13 +202,13 @@ jobs:
                   print(f"ASC API {method} {path} -> {e.code}: {e.read().decode('utf-8','replace')[:300]}")
                   sys.exit(1)
 
-          data = api("/v1/certificates?filter[type]=DEVELOPMENT&limit=200")
+          data = api("/v1/certificates?filter[certificateType]=DEVELOPMENT&limit=200")
           revoked = 0
           for c in data.get("data", []):
               a = c["attributes"]
-              cn = (a.get("commonName") or "") + " " + (a.get("name") or "")
-              if "Created via API" in cn:
-                  print("Revoking stale API cert:", c["id"], cn.strip())
+              name = a.get("name") or ""
+              if "Created via API" in name:
+                  print("Revoking stale API cert:", c["id"], name)
                   api("/v1/certificates/" + c["id"], "DELETE")
                   revoked += 1
           print("Revoked", revoked, "stale API-created DEVELOPMENT certificate(s)")
