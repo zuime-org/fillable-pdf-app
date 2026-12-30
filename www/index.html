@@ -142,6 +142,14 @@ main{max-width:980px;padding:18px 16px 72px}
 .field-progress{font-size:12px;color:#2459b7;background:#edf3ff;border:1px solid #d8e5ff;border-radius:999px;padding:6px 10px;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:700px){.field-progress{order:5;font-size:10px;padding:5px 7px}}
 
+
+/* Smart field detection action */
+#detectBtn{border:1px solid #b8cafa;background:#f0f5ff;color:#1e55b8;font-weight:650}
+#detectBtn:disabled{opacity:.55;cursor:wait}
+@media(max-width:700px){
+ #detectBtn{order:2;flex:1 1 calc(50% - 7px);min-height:46px;padding:8px 5px;font-size:12px}
+}
+
 </style>
 </head>
 <body>
@@ -161,6 +169,7 @@ main{max-width:980px;padding:18px 16px 72px}
   <button type="button" data-tool="date">＋ Date</button>
   <button type="button" data-tool="checkbox">＋ Checkbox</button>
   <button type="button" data-tool="signature">✎ Signature</button>
+  <button type="button" id="detectBtn" title="Find existing PDF form controls">✧ Detect fields</button>
   <div class="spacer"></div>
   <span id="zoomBar"><button type="button" id="zoomOut" aria-label="Zoom out">−</button><span id="zoomPct">100%</span><button type="button" id="zoomIn" aria-label="Zoom in">＋</button></span>
 <button type="button" id="undoBtn" disabled aria-label="Undo">↶ Undo</button>
@@ -864,6 +873,89 @@ function restoreLocalDraft() {
   }
 }
 
+
+/* ---------- detect existing AcroForm widgets ---------- */
+function detectPdfFields() {
+  if (!state.pdfDoc) {
+    setStatus("Open a PDF first.", true);
+    return;
+  }
+  var button = $("detectBtn");
+  if (button) button.disabled = true;
+  setStatus("Scanning PDF form controls…");
+  var found = [];
+  var chain = Promise.resolve();
+  for (var pageNum = 1; pageNum <= state.pdfDoc.numPages; pageNum++) {
+    (function (n) {
+      chain = chain.then(function () {
+        return state.pdfDoc.getPage(n).then(function (page) {
+          var viewport = page.getViewport({ scale: 1 });
+          return page.getAnnotations({ intent: "display" }).then(function (annotations) {
+            (annotations || []).forEach(function (annotation) {
+              if (!annotation || annotation.subtype !== "Widget" || !Array.isArray(annotation.rect)) return;
+              var kind = annotation.fieldType;
+              var type;
+              if (kind === "Tx" || kind === "Ch") type = "text";
+              else if (kind === "Btn") {
+                // Ignore push buttons; checkboxes and radio buttons can be overlaid.
+                var flags = Number(annotation.fieldFlags || 0);
+                if (flags & 65536) return;
+                type = "checkbox";
+              } else return;
+              var rect = viewport.convertToViewportRectangle(annotation.rect);
+              var left = Math.max(0, Math.min(rect[0], rect[2]));
+              var right = Math.min(viewport.width, Math.max(rect[0], rect[2]));
+              var top = Math.max(0, Math.min(rect[1], rect[3]));
+              var bottom = Math.min(viewport.height, Math.max(rect[1], rect[3]));
+              var width = right - left, height = bottom - top;
+              if (width < 3 || height < 3) return;
+              var value = annotation.fieldValue;
+              if (Array.isArray(value)) value = value.join(", ");
+              if (typeof value !== "string") value = value == null ? "" : String(value);
+              found.push({
+                page:n, type:type,
+                x:left / viewport.width, y:top / viewport.height,
+                w:width / viewport.width, h:height / viewport.height,
+                value:type === "checkbox" ? (value && value !== "Off" ? "checked" : "") : value
+              });
+            });
+          });
+        });
+      });
+    })(pageNum);
+  }
+  chain.then(function () {
+    var added = [];
+    found.forEach(function (candidate) {
+      var duplicate = state.fields.some(function (current) {
+        return current.page === candidate.page && current.type === candidate.type &&
+          Math.abs(current.x - candidate.x) < 0.006 &&
+          Math.abs(current.y - candidate.y) < 0.006 &&
+          Math.abs(current.w - candidate.w) < 0.012 &&
+          Math.abs(current.h - candidate.h) < 0.012;
+      });
+      if (!duplicate) added.push(candidate);
+    });
+    if (added.length) {
+      recordUndo();
+      added.forEach(function (candidate) {
+        candidate.id = nextId++;
+        state.fields.push(candidate);
+        drawField(candidate);
+      });
+      updateFieldProgress();
+      scheduleDraftSave();
+    }
+    setStatus(found.length
+      ? "Found " + found.length + " PDF form control(s); added " + added.length + " new field(s). Review the positions before exporting."
+      : "No embedded PDF form controls found. This PDF may be a scanned or print-only form; use Text, Date and Check to place fields manually.");
+  }).catch(function (err) {
+    setStatus("Could not scan PDF form controls: " + (err && err.message ? err.message : err), true);
+  }).then(function () {
+    if (button) button.disabled = false;
+  });
+}
+
 /* ---------- signature pad ---------- */
 var sigCtx = null, sigDrawing = false, sigHasInk = false;
 function openSignaturePad() {
@@ -1138,6 +1230,7 @@ function init() {
   document.querySelectorAll("#toolbar [data-tool]").forEach(function (b) {
     b.addEventListener("click", function () { setTool(b.dataset.tool); });
   });
+  $("detectBtn").addEventListener("click", detectPdfFields);
   $("clearBtn").addEventListener("click", function () {
     if (state.fields.length) recordUndo();
     state.fields = [];
