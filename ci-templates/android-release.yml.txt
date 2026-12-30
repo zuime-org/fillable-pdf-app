@@ -186,8 +186,7 @@ jobs:
           gh release create "$TAG" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "$APP_DISPLAY_NAME $TAG" \
-            --notes "Android AAB/APK. Signed + Play internal draft when signing secrets are configured; unsigned fallback otherwise." \
-            --verify-tag || \
+            --notes "Android AAB/APK. Signed + Play internal draft when signing secrets are configured; unsigned fallback otherwise." || \
           gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
 
 # ------------------------------------------------------------------
