@@ -56,7 +56,8 @@ jobs:
   ios:
     name: iOS unsigned build
     needs: check
-    runs-on: macos-latest
+    runs-on: macos-14
+    timeout-minutes: 60
     env:
       APP_SLUG: fillable-pdf
     steps:

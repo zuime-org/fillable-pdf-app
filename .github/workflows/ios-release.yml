@@ -23,7 +23,8 @@ permissions:
 jobs:
   ios:
     name: iOS signed IPA + TestFlight (unsigned fallback)
-    runs-on: macos-latest
+    runs-on: macos-14
+    timeout-minutes: 60
     env:
       APP_SLUG: fillable-pdf
       APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
